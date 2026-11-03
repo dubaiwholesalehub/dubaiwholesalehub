@@ -1,42 +1,47 @@
 ﻿import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { WhatsAppButton } from "./whatsapp-button";
 
 export const metadata: Metadata = {
   title: "Kids Products Wholesale from Dubai | Dubai Wholesale Hub",
   description:
-    "Source kids clothes, shoes, accessories and toys wholesale from Dubai. Contact Dubai Wholesale Hub for available products, quantities and prices.",
+    "Wholesale kids clothes, shoes, baby accessories and toys sourced from Dubai. Contact Dubai Wholesale Hub for designs, quantities and quotations.",
 };
 
 const categories = [
   {
-    name: "Kids' Clothes",
-    emoji: "Clothing",
-    description: "Boys' and girls' clothing, sets and fashion",
+    name: "Kids Clothes",
+    image: "/kids-wholesale/kids-clothes.jpg",
+    description: "Boys' and girls' clothing, jeans, sets and more.",
+    category: "kids_clothes" as const,
   },
   {
-    name: "Kids' Shoes",
-    emoji: "Footwear",
-    description: "Footwear, sandals and casual shoes",
+    name: "Kids Shoes",
+    image: "/kids-wholesale/kids-shoes.jpg",
+    description: "Sneakers, casual shoes and assorted footwear.",
+    category: "kids_shoes" as const,
   },
   {
-    name: "Kids' Accessories",
-    emoji: "Accessories",
-    description: "Bags, fashion accessories and essentials",
+    name: "Baby Accessories",
+    image: "/kids-wholesale/baby-accessories.jpg",
+    description: "Baby care, feeding and everyday essentials.",
+    category: "baby_accessories" as const,
   },
   {
-    name: "Toys & Games",
-    emoji: "Toys",
-    description: "Fun, educational and trending toys",
+    name: "Kids Toys",
+    image: "/kids-wholesale/kids-toys.jpg",
+    description: "Assorted toys, play products and gift items.",
+    category: "kids_toys" as const,
   },
 ];
 
 export default function KidsWholesalePage() {
   return (
-    <main className="min-h-screen bg-white text-slate-900">
-      <header className="border-b border-slate-100">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
-          <Link href="/" className="text-lg font-bold tracking-tight">
+    <main className="min-h-screen bg-white pb-24 text-slate-900 md:pb-0">
+      <header className="border-b border-slate-100 bg-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6">
+          <Link href="/" className="text-lg font-extrabold tracking-tight">
             Dubai<span className="text-orange-600">Wholesale</span>Hub
           </Link>
           <span className="text-xs font-semibold text-slate-500">
@@ -45,77 +50,121 @@ export default function KidsWholesalePage() {
         </div>
       </header>
 
-      <section className="mx-auto max-w-5xl px-5 pb-12 pt-12 text-center sm:pt-20">
-        <div className="mb-5 inline-flex rounded-full bg-orange-50 px-4 py-2 text-xs font-bold uppercase tracking-wide text-orange-700">
-          Wholesale Sourcing & Export
-        </div>
-
-        <h1 className="mx-auto max-w-3xl text-4xl font-extrabold tracking-tight sm:text-6xl">
-          Kids Clothes, Shoes, Toys & Accessories
-          <span className="block text-orange-600">
-            Wholesale from Dubai
+      <section className="bg-gradient-to-b from-orange-50 to-white px-4 pb-10 pt-10 text-center sm:px-6 sm:pt-16">
+        <div className="mx-auto max-w-5xl">
+          <span className="inline-flex rounded-full bg-orange-100 px-4 py-2 text-xs font-bold uppercase tracking-wide text-orange-700">
+            Wholesale Buyers & Resellers
           </span>
-        </h1>
 
-        <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-slate-600 sm:text-lg">
-          Looking for kids&apos; clothes, shoes, accessories or toys for your
-          business? Tell us what you need and we&apos;ll help you source
-          available products from Dubai.
-        </p>
+          <h1 className="mx-auto mt-5 max-w-4xl text-3xl font-extrabold tracking-tight sm:text-5xl lg:text-6xl">
+            Kids Products
+            <span className="block text-orange-600">
+              Wholesale from Dubai
+            </span>
+          </h1>
 
-        <div className="mt-8">
-          <WhatsAppButton placement="hero" />
+          <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-slate-600 sm:text-lg">
+            Source kids clothes, shoes, baby accessories and toys
+            for your shop or wholesale business.
+            Explore our product categories and request a quotation.
+          </p>
+
+          <p className="mt-4 text-sm font-bold text-orange-700">
+            BULK ORDERS • IMPORTERS • SHOP OWNERS • RESELLERS
+          </p>
+
+          <div className="mx-auto mt-7 max-w-sm">
+            <WhatsAppButton
+              placement="hero"
+              className="w-full"
+              label="Enquire on WhatsApp"
+            />
+          </div>
         </div>
-
-        <p className="mt-3 text-sm text-slate-500">
-          Ask for available designs, wholesale prices and quantities.
-        </p>
       </section>
 
-      <section className="bg-slate-50 py-12">
-        <div className="mx-auto max-w-5xl px-5">
-          <h2 className="mb-8 text-center text-2xl font-bold sm:text-3xl">
-            What are you looking for?
-          </h2>
+      <section className="bg-slate-50 px-4 py-12 sm:px-6">
+        <div className="mx-auto max-w-6xl">
+          <div className="mb-8 text-center">
+            <h2 className="text-2xl font-extrabold sm:text-3xl">
+              Explore Our Wholesale Categories
+            </h2>
+            <p className="mt-3 text-sm text-slate-600 sm:text-base">
+              Select a category to ask about available designs,
+              wholesale prices and minimum quantities.
+            </p>
+          </div>
 
-          <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-            {categories.map((category) => (
-              <div
-                key={category.name}
-                className="rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-sm"
+          <div className="grid gap-5 sm:grid-cols-2">
+            {categories.map((item) => (
+              <article
+                key={item.category}
+                className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
               >
-                <div className="mb-4 text-sm font-semibold uppercase tracking-wide text-orange-600">
-                  {category.emoji}
+                <div className="relative aspect-square w-full bg-white">
+                  <Image
+                    src={item.image}
+                    alt={`${item.name} wholesale product poster`}
+                    fill
+                    sizes="(max-width: 640px) 100vw, (max-width: 1200px) 50vw, 550px"
+                    className="object-contain"
+                  />
                 </div>
-                <h3 className="text-base font-bold">{category.name}</h3>
-                <p className="mt-2 text-sm leading-5 text-slate-500">
-                  {category.description}
-                </p>
-              </div>
+
+                <div className="p-5">
+                  <h3 className="text-xl font-bold">{item.name}</h3>
+                  <p className="mt-2 text-sm text-slate-600">
+                    {item.description}
+                  </p>
+
+                  <WhatsAppButton
+                    placement="category"
+                    category={item.category}
+                    label={`Ask Prices - ${item.name}`}
+                    className="mt-5 w-full"
+                  />
+                </div>
+              </article>
             ))}
           </div>
         </div>
       </section>
 
-      <section className="mx-auto max-w-4xl px-5 py-14 text-center">
-        <h2 className="text-2xl font-bold sm:text-3xl">
-          Send us your product requirements
-        </h2>
+      <section className="px-4 py-14 text-center sm:px-6">
+        <div className="mx-auto max-w-3xl">
+          <h2 className="text-2xl font-extrabold sm:text-3xl">
+            Request Your Wholesale Quotation
+          </h2>
 
-        <p className="mx-auto mt-4 max-w-2xl text-slate-600">
-          Share product photos, preferred designs, quantities or your
-          requirements directly on WhatsApp. Our team will check
-          availability and provide a quotation.
-        </p>
+          <p className="mt-4 leading-7 text-slate-600">
+            Send us your destination country, product category,
+            preferred designs and approximate order quantity.
+            Our team will check availability and provide pricing.
+          </p>
 
-        <div className="mt-8">
-          <WhatsAppButton placement="bottom" />
+          <div className="mx-auto mt-7 max-w-sm">
+            <WhatsAppButton
+              placement="bottom"
+              className="w-full"
+              label="Request a Wholesale Quotation"
+            />
+          </div>
         </div>
       </section>
 
-      <footer className="border-t border-slate-100 px-5 py-6 text-center text-sm text-slate-500">
-        Dubai Wholesale Hub · Dubai, United Arab Emirates
+      <footer className="border-t border-slate-100 px-4 py-6 text-center text-sm text-slate-500">
+        Dubai Wholesale Hub | Dubai, United Arab Emirates
       </footer>
+
+      <div className="fixed inset-x-0 bottom-0 z-50 border-t border-slate-200 bg-white/95 px-4 py-3 shadow-2xl backdrop-blur md:hidden">
+        <div className="mx-auto max-w-lg">
+          <WhatsAppButton
+            placement="sticky"
+            label="Get Wholesale Prices on WhatsApp"
+            className="w-full"
+          />
+        </div>
+      </div>
     </main>
   );
 }
