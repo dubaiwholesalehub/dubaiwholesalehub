@@ -29,7 +29,8 @@ export type DeliveryOrderStatus =
   | "packed"
   | "dispatched"
   | "delivered"
-  | "cancelled";
+  | "cancelled"
+  | "voided";
 
 export type DeliveryOrderPriority =
   | "low"
@@ -1167,7 +1168,7 @@ export async function getDeliveryOrderSummary():
       .not(
         "status",
         "in",
-        '("delivered","cancelled")',
+        '("delivered","cancelled","voided")',
       ),
 
     supabase
@@ -1183,7 +1184,7 @@ export async function getDeliveryOrderSummary():
       .not(
         "status",
         "in",
-        '("delivered","cancelled")',
+        '("delivered","cancelled","voided")',
       ),
 
     supabase

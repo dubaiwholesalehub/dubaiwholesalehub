@@ -1,0 +1,24 @@
+// Read authorization and explicit availability states; never a financial fallback.
+import { loadVoidReportEvidence, VoidEvidenceUnavailable } from './report-evidence.ts';
+import { voidReadAuthorization } from './read-authorization.ts';
+export { voidReadAuthorization } from './read-authorization.ts';
+const object=(v:unknown):v is Record<string,unknown>=>v!==null&&typeof v==='object'&&!Array.isArray(v);
+export class VoidReadUnavailable extends Error {
+  constructor(public readonly reason:'not_authorized'|'history_not_configured') {
+    super(reason==='not_authorized' ? 'Financial summary is unavailable for this role.' : 'Correction history is not configured. Financial summary is unavailable.');
+    this.name='VoidReadUnavailable';
+  }
+}
+export function correctionHistoryUnavailable(error:unknown):boolean {
+  return object(error) && ['42P01','PGRST205'].includes(String(error.code)) &&
+    typeof error.message==='string' && /\b(?:public\.)?historical_test_sale_corrections\b/.test(error.message);
+}
+export async function loadOrderVoidPresentation(client:unknown,ids:string[]) {
+  if(await voidReadAuthorization(client)==='sales')return {status:'not_authorized' as const};
+  try {
+    return {status:'available' as const,evidence:await loadVoidReportEvidence(client,ids)};
+  } catch(error) {
+    if(error instanceof VoidEvidenceUnavailable)return {status:'EVIDENCE_UNAVAILABLE' as const};
+    throw error;
+  }
+}

@@ -29,7 +29,8 @@ interface SalesOrderWorkflowActionsProps {
     | "fulfilled"
     | "completed"
     | "cancelled"
-    | "closed";
+    | "closed"
+    | "voided";
 
   hasItems: boolean;
 
@@ -207,7 +208,8 @@ export default function SalesOrderWorkflowActions({
         {canManage &&
         status !== "cancelled" &&
         status !== "completed" &&
-        status !== "closed" ? (
+        status !== "closed" &&
+        status !== "voided" ? (
           <Button
             type="button"
             variant="destructive"

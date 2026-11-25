@@ -75,6 +75,7 @@ export default async function InventoryTransactionsPage({
     "supplier_return",
     "opening_balance",
     "stock_count",
+    "sales_void_compensation",
   ];
 
   const validStatuses: InventoryTransactionStatus[] = [

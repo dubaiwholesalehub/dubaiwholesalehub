@@ -27,7 +27,8 @@ export type StatusBadgeVariant =
   | "confirmed"
   | "fulfilled"
   | "partially_fulfilled"
-  | "closed";
+  | "closed"
+  | "voided";
 interface StatusBadgeProps {
   status: StatusBadgeVariant;
   className?: string;
@@ -85,6 +86,10 @@ const STATUS_CONFIG: Record<
     className: "border-emerald-200 bg-emerald-50 text-emerald-700",
   },
 
+  voided: {
+    label: "Voided", icon: XCircle,
+    className: "border-zinc-200 bg-zinc-100 text-zinc-700",
+  },
   cancelled: {
     label: "Cancelled",
     icon: XCircle,

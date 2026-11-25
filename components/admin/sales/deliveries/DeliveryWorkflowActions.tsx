@@ -223,7 +223,8 @@ export default function DeliveryWorkflowActions({
 
         {status !== "dispatched" &&
         status !== "delivered" &&
-        status !== "cancelled" ? (
+        status !== "cancelled" &&
+        status !== "voided" ? (
           <Button
             type="button"
             variant="destructive"

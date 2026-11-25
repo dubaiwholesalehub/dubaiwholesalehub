@@ -1,3 +1,4 @@
+import { loadVoidReportEvidence, completionFor, completedVoidIds, type VoidCompletion } from "@/lib/sales-void/report-evidence";
 import { createClient } from "@/lib/supabase/server";
 import type { CompanyProfile } from "@/lib/repositories/company-profile.repository";
 import type { SalesOrderDetails } from "@/lib/repositories/sales-order.repository";
@@ -17,6 +18,7 @@ export type SalesInvoiceDisplaySettings =
 export type SalesInvoiceSnapshot =
     Record<string, Json | undefined>;
 export interface SalesInvoiceDocument {
+    voidDetails?: VoidCompletion | null;
     id: string;
     sales_order_id: string;
     invoice_number: string;
@@ -147,7 +149,8 @@ export async function getSalesInvoiceBySalesOrderId(
         return null;
     }
 
-    return mapSalesInvoiceDocument(data);
+    const evidence = await loadVoidReportEvidence(supabase, [data.sales_order_id]);
+    return {...mapSalesInvoiceDocument(data), voidDetails:completionFor(evidence,data.sales_order_id)};
 }
 
 /* =========================================================
@@ -190,7 +193,8 @@ export async function getSalesInvoiceById(
         return null;
     }
 
-    return mapSalesInvoiceDocument(data);
+    const evidence = await loadVoidReportEvidence(supabase, [data.sales_order_id]);
+    return {...mapSalesInvoiceDocument(data), voidDetails:completionFor(evidence,data.sales_order_id)};
 }
 
 /* =========================================================
@@ -368,6 +372,8 @@ export async function getOrCreateSalesInvoice(
     }
 
     const supabase = await createClient();
+    const evidence = await loadVoidReportEvidence(supabase, [salesOrderId]);
+    if (completionFor(evidence,salesOrderId)) throw new Error("Cannot issue a new invoice for a completed void");
 
     const { data, error } = await supabase
         .from("sales_invoice_documents")
@@ -413,7 +419,8 @@ export async function getOrCreateSalesInvoice(
         .single();
 
     if (!error && data) {
-        return mapSalesInvoiceDocument(data);
+        const evidence = await loadVoidReportEvidence(supabase, [data.sales_order_id]);
+    return {...mapSalesInvoiceDocument(data), voidDetails:completionFor(evidence,data.sales_order_id)};
     }
 
     /*
@@ -454,6 +461,8 @@ export async function updateSalesInvoicePresentation(
     invoiceId: string,
     input: UpdateSalesInvoicePresentationInput,
 ): Promise<SalesInvoiceDocument> {
+    const original = await getSalesInvoiceById(invoiceId);
+    if (!original || original.voidDetails) throw new Error("Invoice is missing or belongs to a completed void");
     const supabase = await createClient();
 
     const payload: {
@@ -523,5 +532,6 @@ export async function updateSalesInvoicePresentation(
         );
     }
 
-    return mapSalesInvoiceDocument(data);
+    const evidence = await loadVoidReportEvidence(supabase, [data.sales_order_id]);
+    return {...mapSalesInvoiceDocument(data), voidDetails:completionFor(evidence,data.sales_order_id)};
 }

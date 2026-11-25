@@ -32,12 +32,14 @@ function money(value: number) {
   }).format(value);
 }
 
-function typeLabel(type: "opening_balance" | "sale" | "receipt") {
-  if (type === "opening_balance") {
-    return "Opening Balance";
-  }
-
-  return type === "sale" ? "Sale" : "Receipt";
+function typeLabel(
+  type: "opening_balance" | "sale" | "receipt" | "historical_correction" | "sale_void",
+) {
+  if (type === "opening_balance") return "Opening Balance";
+  if (type === "sale") return "Sale";
+  if (type === "sale_void") return "Sales Order Void";
+  if (type === "historical_correction") return "Historical Correction";
+  return "Receipt";
 }
 
 export default async function CustomerStatementPage({
@@ -208,6 +210,13 @@ export default async function CustomerStatementPage({
               value={Math.abs(statement.summary.closingBalance)}
               icon={WalletCards}
             />
+            {statement.summary.historicalCorrections > 0 && (
+              <p className="text-sm text-amber-700 sm:col-span-2 xl:col-span-4">
+                Historical test-sale corrections: AED{" "}
+                {money(statement.summary.historicalCorrections)}.
+                These are accounting corrections, not customer receipts.
+              </p>
+            )}
           </div>
 
           {/* ===================================================
@@ -340,6 +349,8 @@ export default async function CustomerStatementPage({
 
                               entry.type === "sale"
                                 ? "bg-blue-100 text-blue-700"
+                                : entry.type === "historical_correction"
+                                ? "bg-amber-100 text-amber-800"
                                 : "bg-emerald-100 text-emerald-700",
                             ].join(" ")}
                           >
@@ -396,7 +407,10 @@ export default async function CustomerStatementPage({
                       </td>
 
                       <td className="px-4 py-4 text-right font-semibold">
-                        AED {money(statement.summary.receipts)}
+                        AED {money(
+                          statement.summary.receipts +
+                          statement.summary.historicalCorrections
+                        )}
                       </td>
 
                       <td className="px-4 py-4 text-right text-base font-bold">

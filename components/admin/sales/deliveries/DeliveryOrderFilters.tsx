@@ -65,6 +65,7 @@ export default function DeliveryOrderFilters({
               label: "Cancelled",
               value: "cancelled",
             },
+            { label: "Voided", value: "voided" },
           ],
         },
         {

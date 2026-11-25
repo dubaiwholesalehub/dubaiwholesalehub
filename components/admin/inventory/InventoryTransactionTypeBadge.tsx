@@ -61,6 +61,10 @@ const typeConfig: Record<
     className: "border-teal-200 bg-teal-50 text-teal-700",
   },
 
+  sales_void_compensation: {
+    label: "Sales Void Compensation",
+    className: "border-zinc-200 bg-zinc-100 text-zinc-700",
+  },
   stock_count: {
     label: "Stock Count",
     className: "border-amber-200 bg-amber-50 text-amber-700",

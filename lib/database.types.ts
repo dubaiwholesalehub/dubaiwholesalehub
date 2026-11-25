@@ -2701,6 +2701,66 @@ export type Database = {
           },
         ]
       }
+      historical_test_sale_corrections: {
+        Row: {
+          sales_order_id: string
+          correction_key: string
+          correction_date: string
+          reason: string
+          correction_status: string
+          original_balance_due: number
+          original_sales_total: number
+          inventory_units_restored: number
+          inventory_value_restored: number
+          inventory_transaction_id: string | null
+          recorded_by: string
+          recorded_at: string
+        }
+        Insert: {
+          sales_order_id: string
+          correction_key: string
+          correction_date: string
+          reason: string
+          correction_status?: string
+          original_balance_due: number
+          original_sales_total: number
+          inventory_units_restored: number
+          inventory_value_restored: number
+          inventory_transaction_id?: string | null
+          recorded_by: string
+          recorded_at?: string
+        }
+        Update: {
+          sales_order_id?: string
+          correction_key?: string
+          correction_date?: string
+          reason?: string
+          correction_status?: string
+          original_balance_due?: number
+          original_sales_total?: number
+          inventory_units_restored?: number
+          inventory_value_restored?: number
+          inventory_transaction_id?: string | null
+          recorded_by?: string
+          recorded_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "historical_test_sale_corrections_sales_order_id_fkey"
+            columns: ["sales_order_id"]
+            isOneToOne: true
+            referencedRelation: "sales_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "historical_test_sale_corrections_inventory_transaction_id_fkey"
+            columns: ["inventory_transaction_id"]
+            isOneToOne: false
+            referencedRelation: "inventory_transactions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       inventory_transactions: {
         Row: {
           cancelled_at: string | null
@@ -9719,6 +9779,28 @@ export type Database = {
       }
       validate_sales_order_margin: {
         Args: { p_sales_order_id: string }
+        Returns: Json
+      }
+      preview_sales_order_void: {
+        Args: { p_sales_order_id: string }
+        Returns: Json
+      }
+      preview_sales_order_void_details: {
+        Args: { p_sales_order_id: string }
+        Returns: Json
+      }
+      validate_sales_order_void_reconciliation: {
+        Args: {
+          p_sales_order_id: string
+          p_proposed_posting_date: string
+        }
+        Returns: Json
+      }
+      validate_sales_order_void_reconciliation_v2: {
+        Args: {
+          p_sales_order_id: string
+          p_proposed_posting_date: string
+        }
         Returns: Json
       }
       validate_sales_order_revision_margin: {

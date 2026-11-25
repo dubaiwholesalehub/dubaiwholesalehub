@@ -9,7 +9,7 @@ const supabaseHostname = supabaseUrl
 
 const nextConfig = {
   typescript: {
-    ignoreBuildErrors: true,
+    ignoreBuildErrors: false,
   },
   images: {
     remotePatterns: supabaseHostname

@@ -71,6 +71,11 @@ const configuration: Record<
       "bg-emerald-500",
   },
 
+  voided: {
+    label: "Voided",
+    className: "border-zinc-200 bg-zinc-100 text-zinc-700",
+    dotClassName: "bg-zinc-500",
+  },
   cancelled: {
     label: "Cancelled",
     className:

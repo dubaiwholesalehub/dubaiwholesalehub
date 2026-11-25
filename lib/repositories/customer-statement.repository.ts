@@ -1,3 +1,6 @@
+import { managedReceiptBalances, addFundsAmounts } from "@/lib/sales-void/paid-integration";
+import { loadVoidReportEvidence, completionFor, completedVoidIds, type VoidCompletion } from "@/lib/sales-void/report-evidence";
+import { completedVoidStatementEvent } from "@/lib/sales-void/reporting";
 import {
     createClient,
 } from "@/lib/supabase/server";
@@ -10,6 +13,8 @@ import {
 export type CustomerStatementEntryType =
     | "opening_balance"
     | "sale"
+    | "historical_correction"
+    | "sale_void"
     | "receipt";
 
 export type CustomerStatementEntry = {
@@ -55,6 +60,9 @@ export type CustomerStatementSummary = {
     sales: number;
 
     receipts: number;
+
+    historicalCorrections: number;
+    voidReversals: number;
 
     closingBalance: number;
 
@@ -299,6 +307,8 @@ export async function getCustomerStatement(
                 order_number,
                 order_date,
                 grand_total,
+                paid_amount,
+                balance_due,
                 status,
                 created_at
                 `)
@@ -350,6 +360,45 @@ export async function getCustomerStatement(
         );
     }
 
+
+    /* -------------------------------------------------------
+     * Dated historical test-sale corrections
+     *
+     * The original invoice stays in the ledger. A separate
+     * credit on the correction date reverses its full debit.
+     * ------------------------------------------------------- */
+
+    const salesById = new Map((sales ?? []).map((sale) => [sale.id, sale]));
+    let historicalCorrections: Array<{
+        sales_order_id: string;
+        correction_key: string;
+        correction_date: string;
+        original_sales_total: number;
+        recorded_at: string;
+    }> = [];
+
+    if (salesById.size > 0) {
+        let correctionsQuery = supabase
+            .from("historical_test_sale_corrections")
+            .select("sales_order_id, correction_key, correction_date, original_sales_total, recorded_at")
+            .eq("correction_status", "completed")
+            .in("sales_order_id", [...salesById.keys()]);
+
+        if (dateTo) {
+            correctionsQuery = correctionsQuery.lte("correction_date", dateTo);
+        }
+
+        const { data, error } = await correctionsQuery;
+        if (error || !data) {
+            throw new Error(
+                `Unable to load historical sales corrections: ${error?.message ?? "No correction data returned"}`,
+            );
+        }
+        historicalCorrections = data;
+    }
+
+    const voidEvidence = await loadVoidReportEvidence(supabase, [...salesById.keys()]);
+    completedVoidIds(voidEvidence, new Set(historicalCorrections.map(c => c.sales_order_id)));
 
     /* -------------------------------------------------------
      * Customer Receipts
@@ -606,6 +655,37 @@ export async function getCustomerStatement(
     }
 
 
+    for (const sale of sales ?? []) {
+        const completion = completionFor(voidEvidence, sale.id, sale.status);
+        if (!completion) continue;
+        const event = completedVoidStatementEvent({status:sale.status, grandTotal:String(sale.grand_total),
+            paidAmount:String(sale.paid_amount), balanceDue:String(sale.balance_due)}, completion, false);
+        if (dateTo && event.date > dateTo) continue;
+        if (event.creditCents > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("Statement amount exceeds safe cents");
+        rawEntries.push({id:`sale-void-${completion.voidId}`,date:event.date,createdAt:completion.completedAt,
+            documentNumber:completion.voidId,type:"sale_void",description:`Sales Order void Ãƒâ€šÃ‚Â· ${sale.order_number}`,
+            debit:0,credit:Number(event.creditCents)/100,href:`/admin/sales/orders/${sale.id}/void`,sortPriority:4});
+    }
+
+    for (const correction of historicalCorrections) {
+        const sale = salesById.get(correction.sales_order_id);
+        if (!sale) {
+            throw new Error("Historical correction references a missing customer sale.");
+        }
+        rawEntries.push({
+            id: `historical-correction-${correction.sales_order_id}`,
+            date: correction.correction_date,
+            createdAt: correction.recorded_at,
+            documentNumber: correction.correction_key,
+            type: "historical_correction",
+            description: `Historical test-sale correction Ãƒâ€šÃ‚Â· ${sale.order_number}`,
+            debit: 0,
+            credit: money(correction.original_sales_total),
+            href: `/admin/sales/orders/${sale.id}`,
+            sortPriority: 3,
+        });
+    }
+
     for (
         const receipt of
         receipts ?? []
@@ -636,7 +716,7 @@ export async function getCustomerStatement(
                 "receipt",
 
             description:
-                `Customer Receipt · ${paymentMethod}`,
+                `Customer Receipt Ãƒâ€šÃ‚Â· ${paymentMethod}`,
 
             debit:
                 0,
@@ -771,6 +851,11 @@ export async function getCustomerStatement(
     let receiptsTotal =
         0;
 
+    let voidReversalsTotal = 0;
+
+    let historicalCorrectionsTotal =
+        0;
+
 
     const entries:
         CustomerStatementEntry[] =
@@ -795,6 +880,14 @@ export async function getCustomerStatement(
                         );
                 }
 
+
+                if (entry.type === "historical_correction") {
+                    historicalCorrectionsTotal = money(
+                        historicalCorrectionsTotal + entry.credit,
+                    );
+                }
+
+                if (entry.type === "sale_void") voidReversalsTotal = money(voidReversalsTotal + entry.credit);
 
                 runningBalance =
                     money(
@@ -880,6 +973,9 @@ export async function getCustomerStatement(
                     receiptsTotal,
                 ),
 
+            historicalCorrections: money(historicalCorrectionsTotal),
+            voidReversals: money(voidReversalsTotal),
+
             closingBalance,
 
             closingReceivable:
@@ -913,7 +1009,10 @@ export async function getCustomerStatement(
 export interface CustomerFinancialPosition {
     customerId: string;
     receivable: number;
-    advance: number;
+    advance: number; // Total remaining liability, not spendable credit.
+    availableCredit: string;
+    refundReserved: string;
+    creditReserved: string;
     netPosition: number;
 }
 
@@ -944,6 +1043,7 @@ export async function getCustomerFinancialPositions(
     } = await supabase
         .from("sales_orders")
         .select(`
+      id,
       customer_id,
       balance_due,
       status
@@ -963,6 +1063,23 @@ export async function getCustomerFinancialPositions(
         );
     }
 
+    const { data: correctedOrders, error: correctionsError } = await supabase
+        .from("historical_test_sale_corrections")
+        .select("sales_order_id")
+        .eq("correction_status", "completed");
+
+    if (correctionsError || !correctedOrders) {
+        throw new Error(
+            `Unable to load historical sales corrections: ${correctionsError?.message ?? "No correction data returned"}`,
+        );
+    }
+    const correctedOrderIds = new Set(
+        correctedOrders.map((correction) => correction.sales_order_id),
+    );
+
+    const positionVoidEvidence = await loadVoidReportEvidence(supabase, (orders ?? []).map(o => o.id));
+    const positionVoidIds = completedVoidIds(positionVoidEvidence, correctedOrderIds);
+
     /*
      * -------------------------------------------------------
      * Available Customer Advances
@@ -977,6 +1094,7 @@ export async function getCustomerFinancialPositions(
             "customer_receipts",
         )
         .select(`
+      id,
       customer_id,
       unallocated_amount,
       status
@@ -1014,6 +1132,7 @@ export async function getCustomerFinancialPositions(
             customerId,
             receivable: 0,
             advance: 0,
+            availableCredit: '0.00',refundReserved: '0.00',creditReserved: '0.00',
             netPosition: 0,
         };
     }
@@ -1023,6 +1142,8 @@ export async function getCustomerFinancialPositions(
      */
 
     for (const order of orders ?? []) {
+        if (correctedOrderIds.has(order.id) || positionVoidIds.has(order.id)) continue;
+        completionFor(positionVoidEvidence, order.id, order.status);
         if (
             !order.customer_id ||
             !positions[
@@ -1045,6 +1166,7 @@ export async function getCustomerFinancialPositions(
      * Sum unallocated customer advances.
      */
 
+    const managedBalances=await managedReceiptBalances(supabase,receipts??[]);
     for (const receipt of receipts ?? []) {
         if (
             !receipt.customer_id ||
@@ -1055,6 +1177,10 @@ export async function getCustomerFinancialPositions(
             continue;
         }
 
+        const managed=managedBalances.get(receipt.id);
+        positions[receipt.customer_id].availableCredit=addFundsAmounts(positions[receipt.customer_id].availableCredit,String(managed?.availableCredit??receipt.unallocated_amount??0));
+        positions[receipt.customer_id].refundReserved=addFundsAmounts(positions[receipt.customer_id].refundReserved,managed?.pendingRefund??'0.00');
+        positions[receipt.customer_id].creditReserved=addFundsAmounts(positions[receipt.customer_id].creditReserved,managed?.reservedCredit??'0.00');
         positions[
             receipt.customer_id
         ].advance +=

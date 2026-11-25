@@ -1,3 +1,5 @@
+import { managedReceiptBalances } from "@/lib/sales-void/paid-integration";
+import { loadVoidReportEvidence, completionFor, completedVoidIds, type VoidCompletion } from "@/lib/sales-void/report-evidence";
 import {
     createClient,
 } from "@/lib/supabase/server";
@@ -211,6 +213,34 @@ export async function getReceivablesDashboard():
 
 
     /* -------------------------------------------------------
+     * Completed historical test-sale corrections
+     * ------------------------------------------------------- */
+
+    // This read requires the admin RLS policy on the correction audit table.
+    // A missing table or query failure must not silently inflate receivables.
+    const {
+        data: historicalCorrections,
+        error: historicalCorrectionsError,
+    } = await supabase
+        .from("historical_test_sale_corrections")
+        .select("sales_order_id")
+        .eq("correction_status", "completed");
+
+    if (historicalCorrectionsError || !historicalCorrections) {
+        throw new Error(
+            `Unable to load historical sales corrections: ${historicalCorrectionsError?.message ?? "No correction data returned"}`,
+        );
+    }
+
+    const correctedSalesOrderIds = new Set(
+        historicalCorrections.map((correction) => correction.sales_order_id),
+    );
+
+
+    const voidEvidence = await loadVoidReportEvidence(supabase, (salesOrders ?? []).map(o => o.id));
+    const voidIds = completedVoidIds(voidEvidence, correctedSalesOrderIds);
+
+    /* -------------------------------------------------------
      * Customer Receipts
      * ------------------------------------------------------- */
 
@@ -285,6 +315,11 @@ export async function getReceivablesDashboard():
         const order of
         salesOrders ?? []
     ) {
+        completionFor(voidEvidence, order.id, order.status);
+        if (correctedSalesOrderIds.has(order.id) || voidIds.has(order.id)) {
+            continue;
+        }
+
         const balanceDue =
             roundMoney(
                 toNumber(
@@ -457,6 +492,8 @@ export async function getReceivablesDashboard():
      * Receipts / Customer Advances
      * ======================================================= */
 
+    const managedBalances=await managedReceiptBalances(supabase,receipts??[]);
+
     let totalCustomerAdvances =
         0;
 
@@ -475,7 +512,7 @@ export async function getReceivablesDashboard():
         const unallocated =
             roundMoney(
                 toNumber(
-                    receipt.unallocated_amount,
+                    managedBalances.get(receipt.id)?.availableCredit ?? receipt.unallocated_amount,
                 ),
             );
 

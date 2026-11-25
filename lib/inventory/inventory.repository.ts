@@ -9,7 +9,8 @@ export type InventoryTransactionType =
   | "customer_return"
   | "supplier_return"
   | "opening_balance"
-  | "stock_count";
+  | "stock_count"
+  | "sales_void_compensation";
 
 export type InventoryTransactionStatus =
   | "draft"

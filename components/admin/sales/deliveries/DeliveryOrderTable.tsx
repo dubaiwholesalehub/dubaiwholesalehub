@@ -342,7 +342,8 @@ function isOverdue(
 ): boolean {
   if (
     status === "delivered" ||
-    status === "cancelled"
+    status === "cancelled" ||
+    status === "voided"
   ) {
     return false;
   }

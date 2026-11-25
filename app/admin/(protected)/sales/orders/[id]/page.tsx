@@ -36,6 +36,7 @@ import {
 import { cn } from "@/lib/utils";
 import SalesOrderWorkflowActions from "@/components/admin/sales/orders/SalesOrderWorkflowActions";
 import { isManagementRole, requireSalesAccess } from "@/lib/auth/require-admin";
+import { canReviewSaleVoid } from "@/lib/sales-void/visibility";
 interface SalesOrderDetailsPageProps {
   params: Promise<{
     id: string;
@@ -97,6 +98,7 @@ export default async function SalesOrderDetailsPage({
         }}
       >
         <StatusBadge status={order.status} />
+        {canReviewSaleVoid(profile, order.status) && <Link href={`/admin/sales/orders/${order.id}/void`} className="rounded border px-3 py-2">Review Sales Order Void (disabled)</Link>}
 
         {order.status === "draft" ? (
           <Link
@@ -167,6 +169,12 @@ export default async function SalesOrderDetailsPage({
           lowestMarginPercentage={lowestMarginPercentage}
         />
       </PageHeader>
+      {order.voidEvidenceStatus === 'EVIDENCE_UNAVAILABLE' && (
+        <p role="status" className="rounded-md border border-amber-300 p-3 text-sm">Void evidence unavailable. Completion is unverified; no void, refund or reversal is authorized.</p>
+      )}
+      {order.voidEvidenceStatus === 'not_authorized' && (
+        <p role="status" className="text-sm text-muted-foreground">Void completion evidence is restricted to management. Recorded order amounts are unchanged.</p>
+      )}
 
       <section className="grid gap-6 xl:grid-cols-2">
         <DetailsCard

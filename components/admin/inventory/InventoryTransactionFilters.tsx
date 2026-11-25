@@ -75,6 +75,7 @@ export function InventoryTransactionFilters({
           <option value="supplier_return">Supplier Return</option>
           <option value="opening_balance">Opening Balance</option>
           <option value="stock_count">Stock Count</option>
+          <option value="sales_void_compensation">Sales Void Compensation</option>
         </FilterSelect>
 
         <FilterSelect

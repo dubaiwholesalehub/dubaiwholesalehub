@@ -58,6 +58,7 @@ function normalizeStatus(
       "dispatched",
       "delivered",
       "cancelled",
+      "voided",
     ];
 
   return statuses.includes(

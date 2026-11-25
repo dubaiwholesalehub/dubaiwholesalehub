@@ -66,6 +66,7 @@ export default function SalesOrderFilters({
               label: "Closed",
               value: "closed",
             },
+            { label: "Voided", value: "voided" },
           ],
         },
         {

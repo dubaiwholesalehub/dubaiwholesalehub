@@ -1,4 +1,6 @@
-﻿import type { Database } from "@/lib/database.types";
+import { loadOrderVoidPresentation, voidReadAuthorization, correctionHistoryUnavailable, VoidReadUnavailable } from "@/lib/sales-void/read-access";
+import { loadVoidReportEvidence, completionFor, completedVoidIds, type VoidCompletion } from "@/lib/sales-void/report-evidence";
+import type { Database } from "@/lib/database.types";
 import { createClient } from "@/lib/supabase/server";
 import {
     getSalesQuotationById,
@@ -41,7 +43,8 @@ export type SalesOrderStatus =
     | "fulfilled"
     | "completed"
     | "cancelled"
-    | "closed";
+    | "closed"
+    | "voided";
 
 export type SalesOrderFulfilmentStatus =
     | "unplanned"
@@ -373,6 +376,8 @@ export interface SalesOrderItem {
 
 export interface SalesOrderDetails
     extends SalesOrder {
+    voidDetails: VoidCompletion | null;
+    voidEvidenceStatus: 'available' | 'not_authorized' | 'EVIDENCE_UNAVAILABLE';
     customer: SalesOrderCustomer | null;
 
     customer_contact:
@@ -520,6 +525,13 @@ export interface GetSalesOrdersInput {
 
 export interface SalesOrderListRow
     extends SalesOrder {
+    voidDetails: VoidCompletion | null;
+    voidEvidenceStatus: 'available' | 'not_authorized' | 'EVIDENCE_UNAVAILABLE';
+    historicalCorrectionStatus: 'available' | 'not_configured';
+    historicalCorrection: {
+        correctionDate: string;
+        reason: string;
+    } | null;
     customer: SalesOrderCustomer | null;
     warehouse: SalesOrderWarehouse | null;
 
@@ -1248,9 +1260,50 @@ export async function getSalesOrderPage({
     const totalCount =
         count ?? 0;
 
+    const orderIds = rows.map((row) => row.id);
+    const correctionByOrderId = new Map<
+        string,
+        { correctionDate: string; reason: string }
+    >();
+
+    let historicalCorrectionStatus: 'available' | 'not_configured' = 'available';
+
+    if (orderIds.length > 0) {
+        const { data: corrections, error: correctionError } =
+            await supabase
+                .from("historical_test_sale_corrections")
+                .select("sales_order_id, correction_date, reason")
+                .eq("correction_status", "completed")
+                .in("sales_order_id", orderIds);
+
+        if (correctionError && correctionHistoryUnavailable(correctionError)) {
+            historicalCorrectionStatus = 'not_configured';
+        } else if (correctionError) {
+            throw new Error(
+                `Unable to load historical sales corrections: ${correctionError.message}`,
+            );
+        }
+
+        for (const correction of corrections ?? []) {
+            correctionByOrderId.set(correction.sales_order_id, {
+                correctionDate: correction.correction_date,
+                reason: correction.reason,
+            });
+        }
+    }
+
+    const voidPresentation = await loadOrderVoidPresentation(supabase, orderIds);
+    if (voidPresentation.status === 'available' && historicalCorrectionStatus === 'available') {
+        completedVoidIds(voidPresentation.evidence, new Set(correctionByOrderId.keys()));
+    }
     return {
         data: rows.map((row) => ({
+            voidEvidenceStatus: voidPresentation.status,
+            voidDetails: voidPresentation.status === 'available' ? completionFor(voidPresentation.evidence, row.id, row.status) : null,
+            historicalCorrectionStatus,
             ...mapSalesOrderRow(row),
+            historicalCorrection:
+                correctionByOrderId.get(row.id) ?? null,
 
             customer:
                 getSingleRelation(
@@ -1406,7 +1459,10 @@ export async function getSalesOrderById(
         data as unknown as
         SalesOrderDetailsDatabaseRow;
 
+    const detailVoidPresentation = await loadOrderVoidPresentation(supabase, [row.id]);
     return {
+        voidEvidenceStatus: detailVoidPresentation.status,
+        voidDetails: detailVoidPresentation.status === 'available' ? completionFor(detailVoidPresentation.evidence, row.id, row.status) : null,
         ...mapSalesOrderRow(row),
 
         customer:
@@ -1456,6 +1512,7 @@ export async function getSalesOrderSummary(
     salespersonId?: string,
 ): Promise<SalesOrderSummary> {
     const supabase = await createClient();
+    if (await voidReadAuthorization(supabase) !== 'management') throw new VoidReadUnavailable('not_authorized');
 
     const [
         totalResult,
@@ -1582,8 +1639,77 @@ export async function getSalesOrderSummary(
         );
     }
 
+    // Historical corrections are retained as audit records,
+    // but excluded from active financial totals.
+    const { data: correctionRows, error: correctionError } = await supabase
+        .from("historical_test_sale_corrections")
+        .select("sales_order_id")
+        .eq("correction_status", "completed");
+
+    if (correctionError && correctionHistoryUnavailable(correctionError)) throw new VoidReadUnavailable('history_not_configured');
+    if (correctionError || !correctionRows) {
+        throw new Error(
+            `Unable to load historical sales corrections: ${correctionError?.message ?? "No correction data returned"}`,
+        );
+    }
+
+    const correctedOrderIds = new Set(
+        correctionRows.map((row) => row.sales_order_id),
+    );
+
+    const summaryVoidEvidence = await loadVoidReportEvidence(supabase, (valueResult.data ?? []).map(o => o.id));
+    for (const id of completedVoidIds(summaryVoidEvidence, correctedOrderIds)) correctedOrderIds.add(id);
+    // Preserve historical totals; exclude completed corrections
+    // from operational counts using the same salesperson scope.
+    let correctedOrders: {
+        status: string;
+        fulfilment_status: string;
+        payment_status: string;
+    }[] = [];
+
+    if (correctedOrderIds.size > 0) {
+        let correctedQuery = supabase
+            .from("sales_orders")
+            .select("status, fulfilment_status, payment_status")
+            .in("id", [...correctedOrderIds]);
+
+        if (salespersonId?.trim()) {
+            correctedQuery = correctedQuery.eq(
+                "salesperson_id",
+                salespersonId.trim(),
+            );
+        }
+
+        const { data, error } = await correctedQuery;
+
+        if (error || !data) {
+            throw new Error(
+                `Unable to load corrected order statuses: ${error?.message ?? "No data returned"}`,
+            );
+        }
+
+        correctedOrders = data;
+    }
+
+    const operationalCount = (
+        originalCount: number | null,
+        field: "status" | "fulfilment_status" | "payment_status",
+        value: string,
+    ) =>
+        Math.max(
+            0,
+            (originalCount ?? 0) -
+                correctedOrders.filter(
+                    (order) => order[field] === value,
+                ).length,
+        );
+
+    const activeOrderValues = (valueResult.data ?? []).filter(
+        (order) => !correctedOrderIds.has(order.id),
+    );
+
     const totalOrderValue =
-        (valueResult.data ?? []).reduce(
+        activeOrderValues.reduce(
             (total, order) =>
                 total +
                 Number(
@@ -1593,7 +1719,7 @@ export async function getSalesOrderSummary(
         );
 
     const totalOutstanding =
-        (valueResult.data ?? []).reduce(
+        activeOrderValues.reduce(
             (total, order) =>
                 total +
                 Number(
@@ -1607,45 +1733,43 @@ export async function getSalesOrderSummary(
             totalResult.count ?? 0,
 
         draft:
-            draftResult.count ?? 0,
+            operationalCount(draftResult.count, "status", "draft"),
 
         confirmed:
-            confirmedResult.count ?? 0,
+            operationalCount(confirmedResult.count, "status", "confirmed"),
 
         processing:
-            processingResult.count ?? 0,
+            operationalCount(processingResult.count, "status", "processing"),
 
         partiallyFulfilled:
-            partiallyFulfilledResult.count ??
-            0,
+            operationalCount(partiallyFulfilledResult.count, "status", "partially_fulfilled"),
 
         fulfilled:
-            fulfilledResult.count ?? 0,
+            operationalCount(fulfilledResult.count, "status", "fulfilled"),
 
         completed:
-            completedResult.count ?? 0,
+            operationalCount(completedResult.count, "status", "completed"),
 
         cancelled:
-            cancelledResult.count ?? 0,
+            operationalCount(cancelledResult.count, "status", "cancelled"),
 
         closed:
-            closedResult.count ?? 0,
+            operationalCount(closedResult.count, "status", "closed"),
 
         awaitingProcurement:
-            awaitingProcurementResult.count ??
-            0,
+            operationalCount(awaitingProcurementResult.count, "fulfilment_status", "awaiting_procurement"),
 
         awaitingStock:
-            awaitingStockResult.count ?? 0,
+            operationalCount(awaitingStockResult.count, "fulfilment_status", "awaiting_stock"),
 
         unpaid:
-            unpaidResult.count ?? 0,
+            operationalCount(unpaidResult.count, "payment_status", "unpaid"),
 
         partiallyPaid:
-            partiallyPaidResult.count ?? 0,
+            operationalCount(partiallyPaidResult.count, "payment_status", "partially_paid"),
 
         paid:
-            paidResult.count ?? 0,
+            operationalCount(paidResult.count, "payment_status", "paid"),
 
         totalOrderValue:
             roundCurrency(
@@ -1720,6 +1844,7 @@ async function getSalesOrderValueSummary(
     let query = supabase
         .from("sales_orders")
         .select(`
+            id,
             grand_total,
             balance_due
         `)

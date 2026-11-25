@@ -32,6 +32,19 @@ const columns: DataTableColumn<SalesOrderListRow>[] = [
           {order.order_number}
         </Link>
 
+        {order.voidEvidenceStatus === 'EVIDENCE_UNAVAILABLE' && <span role="status" className="block text-xs text-amber-800">Void evidence unavailable</span>}
+        {order.voidEvidenceStatus === 'not_authorized' && <span className="block text-xs text-muted-foreground">Void evidence restricted to management</span>}
+        {order.historicalCorrectionStatus === 'not_configured' && <span className="block text-xs text-amber-800">Correction history unavailable</span>}
+
+        {order.historicalCorrection ? (
+          <span
+            title={`Historical correction recorded on ${order.historicalCorrection.correctionDate}`}
+            className="mt-1 block w-fit rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800"
+          >
+            Historical Correction
+          </span>
+        ) : null}
+
         {order.quotation ? (
           <p className="mt-1 text-xs text-muted-foreground">
             Quote: {order.quotation.quotation_number}
@@ -325,6 +338,7 @@ function OrderStatusBadge({
       className:
         "border-red-200 bg-red-50 text-red-700",
     },
+    voided: { label: "Voided", className: "border-zinc-200 bg-zinc-100 text-zinc-700" },
     closed: {
       label: "Closed",
       className:

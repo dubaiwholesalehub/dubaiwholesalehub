@@ -827,8 +827,8 @@ export async function getProfitabilityDashboard(
         data,
         error,
     } =
-        await supabase.rpc(
-            "get_profitability_management_intelligence",
+        await (supabase.rpc as unknown as (name:string,args?:Record<string,unknown>) => PromiseLike<{data:unknown;error:{message:string}|null}>)(
+            "get_profitability_management_intelligence_void_v1",
             {
                 p_date_from:
                     dateFrom,

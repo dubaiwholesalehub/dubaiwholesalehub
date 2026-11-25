@@ -53,6 +53,7 @@ export interface SalesOrderFormInitialValues {
     | "completed"
     | "cancelled"
     | "closed"
+    | "voided"
     | null;
 
   fulfilment_status?:
@@ -105,6 +106,7 @@ function getToday(): string {
 function getDefaultValues(
   initialValues?: SalesOrderFormInitialValues,
 ): SalesOrderFormValues {
+  if (initialValues?.status === "voided") throw new Error("Voided sales orders cannot be edited.");
   return {
     quotation_id: initialValues?.quotation_id ?? "",
 

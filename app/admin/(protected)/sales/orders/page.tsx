@@ -1,3 +1,4 @@
+import { VoidReadUnavailable } from "@/lib/sales-void/read-access";
 import { Plus, ShoppingCart } from "lucide-react";
 import { isManagementRole, requireSalesAccess } from "@/lib/auth/require-admin";
 
@@ -44,6 +45,7 @@ function normalizeStatus(value: string | undefined): SalesOrderStatus | "all" {
     "completed",
     "cancelled",
     "closed",
+    "voided",
   ];
 
   return statuses.includes(value as SalesOrderStatus)
@@ -146,7 +148,10 @@ export default async function SalesOrdersPage({
       salespersonId,
     }),
 
-    getSalesOrderSummary(salespersonId),
+    getSalesOrderSummary(salespersonId).then(value => ({status: 'available' as const, value})).catch((error: unknown) => {
+      if (error instanceof VoidReadUnavailable) return {status: 'unavailable' as const, message: error.message};
+      throw error;
+    }),
   ]);
 
   return (
@@ -162,7 +167,12 @@ export default async function SalesOrdersPage({
         }}
       />
 
-      <SalesOrderSummaryCards summary={summary} />
+      {summary.status === 'available' ? <SalesOrderSummaryCards summary={summary.value} /> : (
+        <p role="status" className="rounded-md border border-amber-300 p-3 text-sm">{summary.message} No corrected financial totals are shown.</p>
+      )}
+      {result.data.some(order => order.historicalCorrectionStatus === 'not_configured') && (
+        <p role="status" className="rounded-md border border-amber-300 p-3 text-sm">Correction history is unavailable. Order amounts are recorded document amounts; correction provenance remains unknown.</p>
+      )}
 
       <SalesOrderFilters
         values={{
