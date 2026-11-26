@@ -1,3 +1,4 @@
+import { VoidReadUnavailable } from "@/lib/sales-void/read-access";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -48,7 +49,25 @@ export default async function AdminDashboardPage() {
 
   const dateFrom = formatDateForRepository(monthStart);
 
-  const sales = await getSalesOrderSummary();
+  let sales: Awaited<ReturnType<typeof getSalesOrderSummary>>;
+  try {
+    sales = await getSalesOrderSummary();
+  } catch (error) {
+    if (!(error instanceof VoidReadUnavailable)) throw error;
+    return (
+      <main className="mx-auto max-w-5xl space-y-6">
+        <h1 className="text-3xl font-bold text-slate-950">Dashboard</h1>
+        <section role="status" className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+          <p>{error.message}</p>
+          <p>No corrected financial totals are shown. Original records and operational pages remain available.</p>
+        </section>
+        <nav aria-label="Operational pages" className="flex flex-wrap gap-3">
+          <Link href="/admin/sales/orders" className="rounded-md border bg-white px-4 py-2 text-sm font-medium">Sales Orders</Link>
+          <Link href="/admin/inventory/transactions" className="rounded-md border bg-white px-4 py-2 text-sm font-medium">Inventory Transactions</Link>
+        </nav>
+      </main>
+    );
+  }
 
   const trade = await getReceivablesPayablesDashboard();
 

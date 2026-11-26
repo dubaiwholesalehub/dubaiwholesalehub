@@ -34,7 +34,7 @@ const columns: DataTableColumn<SalesOrderListRow>[] = [
 
         {order.voidEvidenceStatus === 'EVIDENCE_UNAVAILABLE' && <span role="status" className="block text-xs text-amber-800">Void evidence unavailable</span>}
         {order.voidEvidenceStatus === 'not_authorized' && <span className="block text-xs text-muted-foreground">Void evidence restricted to management</span>}
-        {order.historicalCorrectionStatus === 'not_configured' && <span className="block text-xs text-amber-800">Correction history unavailable</span>}
+        {order.historicalCorrectionStatus !== 'available' && <span className="block text-xs text-amber-800">Correction history unavailable</span>}
 
         {order.historicalCorrection ? (
           <span

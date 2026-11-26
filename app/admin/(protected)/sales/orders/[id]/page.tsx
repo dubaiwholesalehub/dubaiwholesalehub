@@ -36,6 +36,7 @@ import {
 import { cn } from "@/lib/utils";
 import SalesOrderWorkflowActions from "@/components/admin/sales/orders/SalesOrderWorkflowActions";
 import { isManagementRole, requireSalesAccess } from "@/lib/auth/require-admin";
+import { validId } from "@/lib/sales-void/contracts";
 import { canReviewSaleVoid } from "@/lib/sales-void/visibility";
 interface SalesOrderDetailsPageProps {
   params: Promise<{
@@ -48,6 +49,7 @@ export default async function SalesOrderDetailsPage({
 }: SalesOrderDetailsPageProps) {
   const { profile } = await requireSalesAccess();
   const { id } = await params;
+  if (!validId(id)) notFound();
 
   const [order, marginAnalysis, marginApproval] = await Promise.all([
     getSalesOrderById(id),
@@ -89,7 +91,7 @@ export default async function SalesOrderDetailsPage({
         title={order.order_number}
         description={`${
           order.customer?.display_name ?? "Unknown customer"
-        } · ${formatDate(order.order_date)}`}
+        } Â· ${formatDate(order.order_date)}`}
         icon={ShoppingCart}
         backLink={{
           href: "/admin/sales/orders",
@@ -358,7 +360,7 @@ export default async function SalesOrderDetailsPage({
 
                   <td className="px-3 py-4 text-right">
                     {line.currentUnitCost === null
-                      ? "—"
+                      ? "â€”"
                       : `AED ${line.currentUnitCost.toFixed(2)}`}
                   </td>
 
@@ -370,13 +372,13 @@ export default async function SalesOrderDetailsPage({
                     }`}
                   >
                     {line.estimatedGrossProfit === null
-                      ? "—"
+                      ? "â€”"
                       : `AED ${line.estimatedGrossProfit.toFixed(2)}`}
                   </td>
 
                   <td className="px-3 py-4 text-right font-semibold">
                     {line.estimatedMarginPercentage === null
-                      ? "—"
+                      ? "â€”"
                       : `${line.estimatedMarginPercentage.toFixed(2)}%`}
                   </td>
 

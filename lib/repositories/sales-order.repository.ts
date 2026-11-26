@@ -1,4 +1,5 @@
-import { loadOrderVoidPresentation, voidReadAuthorization, correctionHistoryUnavailable, VoidReadUnavailable } from "@/lib/sales-void/read-access";
+import { validId } from "@/lib/sales-void/contracts";
+import { loadOrderVoidPresentation, voidReadAuthorization, correctionHistoryUnavailable, VoidReadUnavailable, loadHistoricalCorrectionSummaryRows } from "@/lib/sales-void/read-access";
 import { loadVoidReportEvidence, completionFor, completedVoidIds, type VoidCompletion } from "@/lib/sales-void/report-evidence";
 import type { Database } from "@/lib/database.types";
 import { createClient } from "@/lib/supabase/server";
@@ -527,7 +528,7 @@ export interface SalesOrderListRow
     extends SalesOrder {
     voidDetails: VoidCompletion | null;
     voidEvidenceStatus: 'available' | 'not_authorized' | 'EVIDENCE_UNAVAILABLE';
-    historicalCorrectionStatus: 'available' | 'not_configured';
+    historicalCorrectionStatus: 'available' | 'not_configured' | 'restricted';
     historicalCorrection: {
         correctionDate: string;
         reason: string;
@@ -1261,49 +1262,18 @@ export async function getSalesOrderPage({
         count ?? 0;
 
     const orderIds = rows.map((row) => row.id);
-    const correctionByOrderId = new Map<
-        string,
-        { correctionDate: string; reason: string }
-    >();
-
-    let historicalCorrectionStatus: 'available' | 'not_configured' = 'available';
-
-    if (orderIds.length > 0) {
-        const { data: corrections, error: correctionError } =
-            await supabase
-                .from("historical_test_sale_corrections")
-                .select("sales_order_id, correction_date, reason")
-                .eq("correction_status", "completed")
-                .in("sales_order_id", orderIds);
-
-        if (correctionError && correctionHistoryUnavailable(correctionError)) {
-            historicalCorrectionStatus = 'not_configured';
-        } else if (correctionError) {
-            throw new Error(
-                `Unable to load historical sales corrections: ${correctionError.message}`,
-            );
-        }
-
-        for (const correction of corrections ?? []) {
-            correctionByOrderId.set(correction.sales_order_id, {
-                correctionDate: correction.correction_date,
-                reason: correction.reason,
-            });
-        }
-    }
+    // The foundation table is not an application read surface. Unknown annotations
+    // are explicit; do not query it, grant around it, or fabricate empty history.
+    const historicalCorrectionStatus = 'restricted' as const;
 
     const voidPresentation = await loadOrderVoidPresentation(supabase, orderIds);
-    if (voidPresentation.status === 'available' && historicalCorrectionStatus === 'available') {
-        completedVoidIds(voidPresentation.evidence, new Set(correctionByOrderId.keys()));
-    }
     return {
         data: rows.map((row) => ({
             voidEvidenceStatus: voidPresentation.status,
             voidDetails: voidPresentation.status === 'available' ? completionFor(voidPresentation.evidence, row.id, row.status) : null,
             historicalCorrectionStatus,
             ...mapSalesOrderRow(row),
-            historicalCorrection:
-                correctionByOrderId.get(row.id) ?? null,
+            historicalCorrection: null,
 
             customer:
                 getSingleRelation(
@@ -1352,6 +1322,8 @@ export async function getSalesOrderById(
         salesOrderId,
         "Sales order ID",
     );
+
+    if (!validId(id)) return null;
 
     const supabase = await createClient();
 
@@ -1513,6 +1485,7 @@ export async function getSalesOrderSummary(
 ): Promise<SalesOrderSummary> {
     const supabase = await createClient();
     if (await voidReadAuthorization(supabase) !== 'management') throw new VoidReadUnavailable('not_authorized');
+    const correctionRows = await loadHistoricalCorrectionSummaryRows();
 
     const [
         totalResult,
@@ -1641,18 +1614,6 @@ export async function getSalesOrderSummary(
 
     // Historical corrections are retained as audit records,
     // but excluded from active financial totals.
-    const { data: correctionRows, error: correctionError } = await supabase
-        .from("historical_test_sale_corrections")
-        .select("sales_order_id")
-        .eq("correction_status", "completed");
-
-    if (correctionError && correctionHistoryUnavailable(correctionError)) throw new VoidReadUnavailable('history_not_configured');
-    if (correctionError || !correctionRows) {
-        throw new Error(
-            `Unable to load historical sales corrections: ${correctionError?.message ?? "No correction data returned"}`,
-        );
-    }
-
     const correctedOrderIds = new Set(
         correctionRows.map((row) => row.sales_order_id),
     );
