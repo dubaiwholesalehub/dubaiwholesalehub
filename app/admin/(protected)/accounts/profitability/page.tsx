@@ -1388,7 +1388,7 @@ export default async function ProfitabilityPage({
             message="No recognized expenses in the current or previous period."
           />
         ) : (
-          <div className="overflow-x-auto">
+          <div className="w-full min-w-0 max-w-full overflow-x-auto [contain:layout_paint_inline-size]">
             <table className="w-full min-w-[760px] text-sm">
               <thead className="border-b bg-muted/30 text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
@@ -1684,7 +1684,7 @@ export default async function ProfitabilityPage({
             message="No approved margin exceptions with recognized activity in this period."
           />
         ) : (
-          <div className="overflow-x-auto">
+          <div className="w-full min-w-0 max-w-full overflow-x-auto [contain:layout_paint_inline-size]">
             <table className="w-full min-w-[1200px] text-sm">
               <thead className="border-b bg-muted/30 text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <tr>
@@ -2581,7 +2581,7 @@ function ProfitabilityTable({
           message="No profitability data in this period."
         />
       ) : (
-        <div className="overflow-x-auto">
+        <div className="w-full min-w-0 max-w-full overflow-x-auto [contain:layout_paint_inline-size]">
           <table className="w-full min-w-[760px] text-sm">
             <thead className="border-b bg-muted/30 text-left text-xs uppercase tracking-wide text-muted-foreground">
               <tr>

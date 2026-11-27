@@ -1,3 +1,4 @@
+import { loadHistoricalCorrectionSummaryRows } from "@/lib/sales-void/read-access";
 import { managedReceiptBalances } from "@/lib/sales-void/paid-integration";
 import { loadVoidReportEvidence, completionFor, completedVoidIds, type VoidCompletion } from "@/lib/sales-void/report-evidence";
 import {
@@ -216,21 +217,7 @@ export async function getReceivablesDashboard():
      * Completed historical test-sale corrections
      * ------------------------------------------------------- */
 
-    // This read requires the admin RLS policy on the correction audit table.
-    // A missing table or query failure must not silently inflate receivables.
-    const {
-        data: historicalCorrections,
-        error: historicalCorrectionsError,
-    } = await supabase
-        .from("historical_test_sale_corrections")
-        .select("sales_order_id")
-        .eq("correction_status", "completed");
-
-    if (historicalCorrectionsError || !historicalCorrections) {
-        throw new Error(
-            `Unable to load historical sales corrections: ${historicalCorrectionsError?.message ?? "No correction data returned"}`,
-        );
-    }
+    const historicalCorrections = await loadHistoricalCorrectionSummaryRows(supabase);
 
     const correctedSalesOrderIds = new Set(
         historicalCorrections.map((correction) => correction.sales_order_id),

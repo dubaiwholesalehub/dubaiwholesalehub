@@ -18,6 +18,7 @@ export default function SalesOrderFilters({
 }: SalesOrderFiltersProps) {
   return (
     <SearchFilters
+      wrap
       basePath="/admin/sales/orders"
       search={{
         value: values.search,

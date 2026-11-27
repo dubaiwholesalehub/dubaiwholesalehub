@@ -1,5 +1,5 @@
 import { validId } from "@/lib/sales-void/contracts";
-import { loadOrderVoidPresentation, voidReadAuthorization, correctionHistoryUnavailable, VoidReadUnavailable, loadHistoricalCorrectionSummaryRows } from "@/lib/sales-void/read-access";
+import { loadOrderVoidPresentation, voidReadAuthorization, correctionHistoryUnavailable, VoidReadUnavailable, loadHistoricalCorrectionSummaryRows, loadHistoricalCorrections } from "@/lib/sales-void/read-access";
 import { loadVoidReportEvidence, completionFor, completedVoidIds, type VoidCompletion } from "@/lib/sales-void/report-evidence";
 import type { Database } from "@/lib/database.types";
 import { createClient } from "@/lib/supabase/server";
@@ -1262,18 +1262,19 @@ export async function getSalesOrderPage({
         count ?? 0;
 
     const orderIds = rows.map((row) => row.id);
-    // The foundation table is not an application read surface. Unknown annotations
-    // are explicit; do not query it, grant around it, or fabricate empty history.
-    const historicalCorrectionStatus = 'restricted' as const;
-
-    const voidPresentation = await loadOrderVoidPresentation(supabase, orderIds);
+    const management=await voidReadAuthorization(supabase)==='management';
+    const history=management ? await loadHistoricalCorrections(supabase,orderIds) : null;
+    const historicalCorrectionStatus=management ? 'available' as const : 'restricted' as const;
+    const corrections=new Map((history??[]).map(h=>[h.sales_order_id,{correctionDate:h.correction_date,reason:'Recorded correction; private notes restricted'}]));
+    const voidPresentation=await loadOrderVoidPresentation(supabase,orderIds);
+    if(history&&voidPresentation.status==='available')completedVoidIds(voidPresentation.evidence,new Set(corrections.keys()));
     return {
         data: rows.map((row) => ({
             voidEvidenceStatus: voidPresentation.status,
             voidDetails: voidPresentation.status === 'available' ? completionFor(voidPresentation.evidence, row.id, row.status) : null,
             historicalCorrectionStatus,
             ...mapSalesOrderRow(row),
-            historicalCorrection: null,
+            historicalCorrection: corrections.get(row.id)??null,
 
             customer:
                 getSingleRelation(
@@ -1485,7 +1486,7 @@ export async function getSalesOrderSummary(
 ): Promise<SalesOrderSummary> {
     const supabase = await createClient();
     if (await voidReadAuthorization(supabase) !== 'management') throw new VoidReadUnavailable('not_authorized');
-    const correctionRows = await loadHistoricalCorrectionSummaryRows();
+    const correctionRows = await loadHistoricalCorrectionSummaryRows(supabase);
 
     const [
         totalResult,

@@ -26,7 +26,7 @@ export function CoordinatedVoidForm({requestId,date}:{requestId:string;date:stri
 
     <section className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6" aria-labelledby="group-selection-title">
       <div><h2 id="group-selection-title" className="text-lg font-semibold text-slate-950">Review the two-order group</h2>
-        <p className="mt-1 text-sm text-slate-600">Review is unavailable while execution remains disabled.</p></div>
+        </div>
       <form action={previewAction} className="space-y-4">
         <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
           <label className="block min-w-0 space-y-2 text-sm font-medium text-slate-800">First order UUID
@@ -41,7 +41,7 @@ export function CoordinatedVoidForm({requestId,date}:{requestId:string;date:stri
         </label>
         <button type="submit" className={buttonStyle} disabled={!enabled||loading}>{loading?'Reviewing…':'Review both orders'}</button>
       </form>
-      <p role="status" className="break-words text-sm text-slate-600">{preview.message}</p>
+      {preview.message!==initial.message && <p role="status" className="break-words text-sm text-slate-600">{preview.message}</p>}
     </section>
 
     {p&&<section className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6" aria-labelledby="group-confirmation-title">
@@ -68,7 +68,7 @@ export function CoordinatedVoidForm({requestId,date}:{requestId:string;date:stri
       </form>
     </section>}
 
-    <p role="status" className="break-words text-sm text-slate-600">{execution.message}</p>
+    {execution.message!==initial.message && <p role="status" className="break-words text-sm text-slate-600">{execution.message}</p>}
     {checkpoint&&<a className="inline-block break-words text-sm font-medium text-slate-900 underline underline-offset-4" href={'data:application/json;charset=utf-8,'+encodeURIComponent(checkpoint)} download="private-coordinated-void-request.json">Export private original request</a>}
 
     <section className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6" aria-labelledby="group-recovery-title">

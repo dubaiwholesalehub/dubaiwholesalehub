@@ -23,6 +23,7 @@ export interface SearchFilterDefinition {
 }
 
 interface SearchFiltersProps {
+  wrap?: boolean;
   basePath: string;
 
   search?: {
@@ -51,6 +52,7 @@ interface SearchFiltersProps {
 
 export default function SearchFilters({
   basePath,
+  wrap = false,
   search,
   filters = [],
   values = {},
@@ -202,18 +204,13 @@ export default function SearchFilters({
   return (
     <section className="rounded-xl border bg-card p-4">
       <div
-        className="grid gap-4 lg:items-end"
-        style={{
-          gridTemplateColumns:
-            columnCount <= 2
-              ? undefined
-              : `minmax(240px, 1fr) repeat(${
-                  columnCount - 1
-                }, minmax(140px, 180px)) auto`,
+        className={wrap ? "grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 items-end" : "grid gap-4 lg:items-end"}
+        style={wrap ? undefined : {
+          gridTemplateColumns: columnCount<=2 ? undefined : `minmax(240px, 1fr) repeat(${columnCount-1}, minmax(140px, 180px)) auto`,
         }}
       >
         {search ? (
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <label
               htmlFor={`filter-${searchKey}`}
               className="text-sm font-medium"
@@ -231,7 +228,7 @@ export default function SearchFilters({
                   search.placeholder ??
                   "Search..."
                 }
-                className="pl-9"
+                className="min-w-0 w-full pl-9"
                 onChange={(event) =>
                   setSearchValue(
                     event.target.value,
@@ -252,7 +249,7 @@ export default function SearchFilters({
         {filters.map((filter) => (
           <div
             key={filter.key}
-            className="space-y-2"
+            className="min-w-0 space-y-2"
           >
             <label
               htmlFor={`filter-${filter.key}`}
@@ -277,7 +274,7 @@ export default function SearchFilters({
                   }),
                 )
               }
-              className="h-8 w-full rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="h-10 min-w-0 max-w-full w-full rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               {filter.options.map(
                 (option) => (
@@ -294,7 +291,7 @@ export default function SearchFilters({
         ))}
 
         {pageSize?.enabled !== false ? (
-          <div className="space-y-2">
+          <div className="min-w-0 space-y-2">
             <label
               htmlFor={`filter-${pageSizeKey}`}
               className="text-sm font-medium"
@@ -311,7 +308,7 @@ export default function SearchFilters({
                   event.target.value,
                 )
               }
-              className="h-8 w-full rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="h-10 min-w-0 max-w-full w-full rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               {pageSizeOptions.map(
                 (option) => (
@@ -327,7 +324,7 @@ export default function SearchFilters({
           </div>
         ) : null}
 
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Button
             type="button"
             onClick={applyFilters}

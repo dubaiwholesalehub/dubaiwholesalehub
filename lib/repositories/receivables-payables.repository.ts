@@ -408,7 +408,7 @@ export async function getReceivablesPayablesDashboard():
     error,
   } =
     await (supabase.rpc as unknown as (name:string,args?:Record<string,unknown>) => PromiseLike<{data:unknown;error:{message:string}|null}>)(
-      "get_receivables_payables_intelligence_void_v1",
+      "get_receivables_payables_intelligence_read_v2",
     );
 
 

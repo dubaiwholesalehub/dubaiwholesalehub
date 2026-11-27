@@ -419,15 +419,16 @@ function MetricCard({
   return (
     <Link
       href={href}
-      className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-orange-200 hover:shadow-md"
+      className="group relative block min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-orange-200 hover:shadow-md"
     >
-      <div className="flex items-start justify-between gap-4">
+      <div className="block">
         <div className="min-w-0">
-          <p className="text-sm font-medium text-slate-500">{title}</p>
+          <p className="block min-h-11 pr-14 text-sm font-medium text-slate-500">{title}</p>
 
           <p
+            title={value}
             className={[
-              "mt-2 truncate text-2xl font-bold tracking-tight",
+              "mt-3 whitespace-normal text-xl font-bold tracking-tight tabular-nums sm:text-2xl [overflow-wrap:anywhere]",
               attention
                 ? "text-amber-700"
                 : positive
@@ -441,7 +442,7 @@ function MetricCard({
 
         <div
           className={[
-            "flex size-11 shrink-0 items-center justify-center rounded-xl",
+            "absolute right-5 top-5 flex size-11 items-center justify-center rounded-xl",
             attention
               ? "bg-amber-50 text-amber-700"
               : positive

@@ -170,7 +170,7 @@ export default async function SalesOrdersPage({
       {summary.status === 'available' ? <SalesOrderSummaryCards summary={summary.value} /> : (
         <p role="status" className="rounded-md border border-amber-300 p-3 text-sm">{summary.message} No corrected financial totals are shown.</p>
       )}
-      {result.data.some(order => order.historicalCorrectionStatus !== 'available') && (
+      {summary.status === 'available' && result.data.some(order => order.historicalCorrectionStatus !== 'available') && (
         <p role="status" className="rounded-md border border-amber-300 p-3 text-sm">Historical correction annotations are unavailable. Order amounts are recorded document amounts; corrected financial summaries are unavailable.</p>
       )}
 

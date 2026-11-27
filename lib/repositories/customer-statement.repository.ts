@@ -1,3 +1,4 @@
+import { loadHistoricalCorrections, loadHistoricalCorrectionSummaryRows } from "@/lib/sales-void/read-access";
 import { managedReceiptBalances, addFundsAmounts } from "@/lib/sales-void/paid-integration";
 import { loadVoidReportEvidence, completionFor, completedVoidIds, type VoidCompletion } from "@/lib/sales-void/report-evidence";
 import { completedVoidStatementEvent } from "@/lib/sales-void/reporting";
@@ -378,23 +379,8 @@ export async function getCustomerStatement(
     }> = [];
 
     if (salesById.size > 0) {
-        let correctionsQuery = supabase
-            .from("historical_test_sale_corrections")
-            .select("sales_order_id, correction_key, correction_date, original_sales_total, recorded_at")
-            .eq("correction_status", "completed")
-            .in("sales_order_id", [...salesById.keys()]);
-
-        if (dateTo) {
-            correctionsQuery = correctionsQuery.lte("correction_date", dateTo);
-        }
-
-        const { data, error } = await correctionsQuery;
-        if (error || !data) {
-            throw new Error(
-                `Unable to load historical sales corrections: ${error?.message ?? "No correction data returned"}`,
-            );
-        }
-        historicalCorrections = data;
+        const records=await loadHistoricalCorrections(supabase,[...salesById.keys()]);
+        historicalCorrections=records.filter(row=>!dateTo||row.correction_date<=dateTo);
     }
 
     const voidEvidence = await loadVoidReportEvidence(supabase, [...salesById.keys()]);
@@ -663,7 +649,7 @@ export async function getCustomerStatement(
         if (dateTo && event.date > dateTo) continue;
         if (event.creditCents > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error("Statement amount exceeds safe cents");
         rawEntries.push({id:`sale-void-${completion.voidId}`,date:event.date,createdAt:completion.completedAt,
-            documentNumber:completion.voidId,type:"sale_void",description:`Sales Order void Ãƒâ€šÃ‚Â· ${sale.order_number}`,
+            documentNumber:completion.voidId,type:"sale_void",description:`Sales Order void · ${sale.order_number}`,
             debit:0,credit:Number(event.creditCents)/100,href:`/admin/sales/orders/${sale.id}/void`,sortPriority:4});
     }
 
@@ -678,7 +664,7 @@ export async function getCustomerStatement(
             createdAt: correction.recorded_at,
             documentNumber: correction.correction_key,
             type: "historical_correction",
-            description: `Historical test-sale correction Ãƒâ€šÃ‚Â· ${sale.order_number}`,
+            description: `Historical test-sale correction · ${sale.order_number}`,
             debit: 0,
             credit: money(correction.original_sales_total),
             href: `/admin/sales/orders/${sale.id}`,
@@ -716,7 +702,7 @@ export async function getCustomerStatement(
                 "receipt",
 
             description:
-                `Customer Receipt Ãƒâ€šÃ‚Â· ${paymentMethod}`,
+                `Customer Receipt · ${paymentMethod}`,
 
             debit:
                 0,
@@ -1063,16 +1049,7 @@ export async function getCustomerFinancialPositions(
         );
     }
 
-    const { data: correctedOrders, error: correctionsError } = await supabase
-        .from("historical_test_sale_corrections")
-        .select("sales_order_id")
-        .eq("correction_status", "completed");
-
-    if (correctionsError || !correctedOrders) {
-        throw new Error(
-            `Unable to load historical sales corrections: ${correctionsError?.message ?? "No correction data returned"}`,
-        );
-    }
+    const correctedOrders=await loadHistoricalCorrectionSummaryRows(supabase);
     const correctedOrderIds = new Set(
         correctedOrders.map((correction) => correction.sales_order_id),
     );

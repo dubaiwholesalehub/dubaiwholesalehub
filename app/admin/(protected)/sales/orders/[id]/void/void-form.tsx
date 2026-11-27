@@ -22,12 +22,12 @@ export function VoidForm({saleId,date,requestId,preview}:{saleId:string;date:str
     <input type="hidden" name="expectedPayment" value={JSON.stringify({paidAmount:preview.paidAmount,allocations:preview.allocations})}/>
     {preview.revisionHash && <input type="hidden" name="revisionHash" value={preview.revisionHash}/>}
     {preview.revisionHash && <p>Original and revision source effects are included in this proposed reversal. Historical, invoice and VAT clearance is still required.</p>}
-    {preview.historicalPreview && <section aria-label="Historical net inventory preview" className="rounded border p-3">
+    {preview.historicalPreview && <section aria-label="Historical net inventory preview" className="space-y-3 rounded-xl border bg-slate-50 p-4 text-sm">
       <p>Original posted revenue model: {preview.historicalPreview.originalRevenueModel}. Actual source journals are preserved and reversed with their original account classification.</p>
       <ul>{preview.historicalPreview.netStock.map(line=><li key={line.originalInventoryItemId}>Net stock restoration: {line.quantity} unit(s), historical cent valuation {preview.currency} {line.centValue}. Prior restorations are already deducted.</li>)}</ul>
       <p>This is a source-based preview, not authorization or proof that unknown corrections are absent. Execution and actual refunds remain disabled.</p>
     </section>}
-    {preview.fictionalReceiptPreview && <section className="rounded border p-3" aria-label="Fictional receipt treatment">
+    {preview.fictionalReceiptPreview && <section className="space-y-3 rounded-xl border bg-slate-50 p-4 text-sm" aria-label="Fictional receipt treatment">
       <label><input type="checkbox" checked={fictional} onChange={e=>{setFictional(e.target.checked);setChoice("CUSTOMER_CREDIT");setReview(null);}}/> Test transaction with no actual payment: source-linked fictional receipt correction</label>
       <p>Status: {preview.fictionalReceiptPreview.status}. Accountant/source and invoice/VAT clearance is required. Shared receipts remain blocked; another order&apos;s allocation must not change.</p>
       <p>Correcting false ERP book cash is not a refund or a real cash movement. Customer Credit/Refund is not the final treatment of fictional money.</p>
@@ -39,12 +39,12 @@ export function VoidForm({saleId,date,requestId,preview}:{saleId:string;date:str
     </fieldset>
     <p>Original total: {preview.currency} {preview.grandTotal}. Paid: {preview.paidAmount}. Balance due: {preview.balanceDue}.</p>
     {previewError && <p role="alert">{previewError}</p>}
-    {impact && !fictional && <section aria-live="polite" className="space-y-2 rounded border p-3">
+    {impact && !fictional && <section aria-live="polite" className="space-y-3 rounded-xl border bg-slate-50 p-4 text-sm">
       <h2 className="font-semibold">Proposed payment and accounting impact</h2>
       <p>{choice==="CUSTOMER_CREDIT"?"Proposed credit":"Proposed refund liability"}: {impact.currency} {impact.proposedAmount}. Amount is advisory pending full accounting verification.</p>
       <p>{impact.impact}</p><p>The sale&apos;s revenue and COGS would be reversed and stock restored. Execution remains disabled.</p>
       {choice==="CUSTOMER_REFUND" && impact.proposedRefundAmount!=="0.00" && <><p>Refund status: not requested. After an authorized void, the refund must remain pending until its separate payment is verified.</p>
-        <fieldset disabled className="space-y-2"><legend>Separate refund record â€” unavailable until verified integration</legend>
+        <fieldset disabled className="space-y-2"><legend>Separate refund record — unavailable until verified integration</legend>
           <label className="block">Actual refund date <input type="date"/></label>
           <label className="block">Actual refund amount <input type="text" inputMode="decimal"/></label>
           <label className="block">Payment method <input type="text"/></label>
@@ -52,18 +52,18 @@ export function VoidForm({saleId,date,requestId,preview}:{saleId:string;date:str
           <p>The responsible user and separate authorization must be recorded by the verified server workflow. Partial refunds require a verified contract.</p>
         </fieldset></>}
     </section>}
-    <label className="block">Reason category<select name="reasonCategory" required onChange={()=>setReview(null)} className="ml-2 rounded border p-2">
+    <label className="block">Reason category<select name="reasonCategory" required onChange={()=>setReview(null)} className="mt-2 block h-10 w-full min-w-0 rounded-lg border bg-background px-3">
       <option value="other">Other</option><option value="test_entry">Test entry</option>
       <option value="duplicate_invoice">Duplicate invoice</option><option value="accidental_entry">Accidental entry</option>
     </select></label>
-    <label className="block">Mandatory void reason<textarea name="reason" minLength={5} maxLength={2000} required onChange={()=>setReview(null)} className="block w-full rounded border p-2"/></label>
-    <button type="button" disabled={!impact || (fictional && !preview.fictionalReceiptPreview?.sourceHash)} className="rounded border px-4 py-2" onClick={event=>{
+    <label className="block">Mandatory void reason<textarea name="reason" minLength={5} maxLength={2000} required onChange={()=>setReview(null)} className="mt-2 block min-h-28 w-full min-w-0 rounded-lg border bg-background p-3"/></label>
+    <button type="button" disabled={!impact || (fictional && !preview.fictionalReceiptPreview?.sourceHash)} className="inline-flex min-h-10 max-w-full items-center justify-center rounded-lg border px-4 py-2 text-sm font-medium disabled:opacity-50" onClick={event=>{
       const form=event.currentTarget.form;if(!form) return;
       const proposed=new FormData(form);proposed.set("confirmed","yes");
       try {setReview(canonicalVoidRequest(proposed));setReviewError("");} catch {setReviewError("Enter a valid reason and selection before reviewing the request.");}
     }}>Review proposed void</button>
     {reviewError && <p role="alert">{reviewError}</p>}
-    {review && impact && <section className="space-y-2 rounded border p-3" aria-label="Void confirmation">
+    {review && impact && <section className="space-y-3 rounded-xl border bg-slate-50 p-4 text-sm" aria-label="Void confirmation">
       <h2 className="font-semibold">Confirm proposed void</h2>
       <p>Order: {review.salesOrderId}. Reversal date: {review.voidDate}.</p>
       <p>Selection: {fictional?"Fictional receipt correction — no credit/refund":review.settlementChoice==="CUSTOMER_CREDIT"?"Customer Credit":"Customer Refund"}. Proposed amount: {impact.currency} {impact.proposedAmount}.</p>
@@ -81,6 +81,6 @@ export function VoidForm({saleId,date,requestId,preview}:{saleId:string;date:str
       <label className="block"><input type="checkbox" name="confirmed" value="yes" required/> I confirm this order, date, reason and payment treatment.</label>
     </section>}
     <button type="submit" disabled={!EXECUTION_ENABLED || pending || state.status==="unknown" || state.status==="completed"} className="rounded bg-slate-900 px-4 py-2 text-white disabled:opacity-50">Void Sales Order (disabled)</button>
-    <p role={state.status==="invalid"?"alert":"status"}>{state.message}</p>
+    {state.message!==initial.message && <p role={state.status==="invalid"?"alert":"status"}>{state.message}</p>}
   </form>;
 }

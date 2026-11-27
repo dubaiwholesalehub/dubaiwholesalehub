@@ -20,6 +20,7 @@ export default function SalesOrderSummaryCards({
 }: SalesOrderSummaryCardsProps) {
   return (
     <SummaryCards
+      fullWidthValues
       className="xl:grid-cols-5"
       cards={[
         {
@@ -94,7 +95,7 @@ function formatCurrency(
     return new Intl.NumberFormat("en-AE", {
       style: "currency",
       currency,
-      notation: "compact",
+      minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     }).format(value);
   } catch {

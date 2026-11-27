@@ -34,7 +34,6 @@ const columns: DataTableColumn<SalesOrderListRow>[] = [
 
         {order.voidEvidenceStatus === 'EVIDENCE_UNAVAILABLE' && <span role="status" className="block text-xs text-amber-800">Void evidence unavailable</span>}
         {order.voidEvidenceStatus === 'not_authorized' && <span className="block text-xs text-muted-foreground">Void evidence restricted to management</span>}
-        {order.historicalCorrectionStatus !== 'available' && <span className="block text-xs text-amber-800">Correction history unavailable</span>}
 
         {order.historicalCorrection ? (
           <span
@@ -162,6 +161,7 @@ const columns: DataTableColumn<SalesOrderListRow>[] = [
 export default function SalesOrderTable({ orders }: SalesOrderTableProps) {
   return (
     <DataTable
+      className="w-full min-w-0 max-w-full [contain:layout_paint_inline-size]"
       rows={orders}
       columns={columns}
       getRowKey={(order) => order.id}

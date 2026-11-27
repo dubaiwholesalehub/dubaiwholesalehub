@@ -13,12 +13,14 @@ export interface SummaryCardItem {
 }
 
 interface SummaryCardsProps {
+  fullWidthValues?: boolean;
   cards: SummaryCardItem[];
   className?: string;
 }
 
 export default function SummaryCards({
   cards,
+  fullWidthValues = false,
   className,
 }: SummaryCardsProps) {
   return (
@@ -35,17 +37,17 @@ export default function SummaryCards({
           <article
             key={card.key}
             className={cn(
-              "rounded-xl border bg-card p-5 shadow-sm",
+              "relative rounded-xl border bg-card p-5 shadow-sm",
               card.className,
             )}
           >
-            <div className="flex items-start justify-between gap-3">
+            <div className={fullWidthValues ? "block" : "flex items-start justify-between gap-3"}>
               <div className="min-w-0">
-                <p className="text-sm font-medium text-muted-foreground">
+                <p className={fullWidthValues ? "block min-h-10 pr-12 text-sm font-medium text-muted-foreground" : "text-sm font-medium text-muted-foreground"}>
                   {card.label}
                 </p>
 
-                <p className="mt-2 truncate text-2xl font-semibold tracking-tight">
+                <p title={fullWidthValues ? String(card.value) : undefined} className={fullWidthValues ? "mt-3 whitespace-normal text-xl font-semibold tracking-tight tabular-nums [overflow-wrap:anywhere]" : "mt-2 truncate text-2xl font-semibold tracking-tight"}>
                   {card.value}
                 </p>
 
@@ -60,6 +62,7 @@ export default function SummaryCards({
                 <div
                   className={cn(
                     "flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary",
+                    fullWidthValues && "absolute right-5 top-5",
                     card.iconClassName,
                   )}
                 >
