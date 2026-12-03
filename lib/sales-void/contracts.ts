@@ -25,6 +25,13 @@ export function validDate(value: unknown): value is string {
   const time = Date.parse(value + "T00:00:00.000Z");
   return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === value;
 }
+export function currentUaeAdvisoryDate(now:Date=new Date()):string {
+  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Dubai',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now);
+  const get=(type:string)=>parts.find(p=>p.type===type)?.value;
+  const date=`${get('year')}-${get('month')}-${get('day')}`;
+  if(!validDate(date))throw new Error('Advisory date unavailable');
+  return date;
+}
 function record(v: unknown): v is Record<string, unknown> { return !!v && typeof v === "object" && !Array.isArray(v); }
 const money = (v: unknown): v is string => typeof v === "string" && /^-?\d+(\.\d{1,2})?$/.test(v);
 export function parsePreview(value: unknown, saleId: string, date: string): Preview {

@@ -14,8 +14,7 @@ export function VoidForm({saleId,date,requestId,preview}:{saleId:string;date:str
   const [reviewError,setReviewError]=useState("");
   let impact:ReturnType<typeof settlementPreview>|null=null;let previewError="";
   try {impact=settlementPreview(preview,choice);} catch {previewError="Payment records do not reconcile. The credit/refund amount is unavailable; accounting review is required.";}
-  return <form action={action} className="space-y-4 rounded border p-4">
-    <a href="/admin/sales/orders/void-group">Review a coordinated fictional-receipt group (disabled)</a>
+  return <form action={action} className="min-w-0 space-y-4 rounded border p-4 [overflow-wrap:anywhere] [&_fieldset]:min-w-0">
     <input type="hidden" name="salesOrderId" value={saleId}/>
     <input type="hidden" name="voidDate" value={date}/>
     <input type="hidden" name="idempotencyKey" value={requestId}/>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { randomUUID } from "node:crypto";
 import { notFound } from "next/navigation";
-import { getVoidPreview, requireVoidAdministrator } from "@/lib/sales-void/server";
+import { getVoidPreview, getVoidOrderIdentity, reportVoidPreviewFailure, requireVoidAdministrator } from "@/lib/sales-void/server";
 import { validDate, validId } from "@/lib/sales-void/contracts";
 import { VoidForm } from "./void-form";
 export const dynamic="force-dynamic";
@@ -10,20 +10,27 @@ export default async function SalesOrderVoidPage({params,searchParams}:Props) {
   await requireVoidAdministrator();
   const {id}=await params; const {date}=await searchParams;
   if (!validId(id)) notFound();
+  const order=await getVoidOrderIdentity(id);
+  if(!order)notFound();
   let preview: Awaited<ReturnType<typeof getVoidPreview>> | null=null;
   let error="";
   if (validDate(date)) {
     try { preview=await getVoidPreview(id,date); }
-    catch { error="Preview unavailable. No void is authorized."; }
+    catch (failure) { error=reportVoidPreviewFailure(failure); }
+  } else if(date!==undefined) {
+    error='Choose a valid advisory reversal date. No preview was requested; execution remains disabled.';
   }
   const requestId=preview ? randomUUID() : "";
-  return <main className="mx-auto max-w-6xl min-w-0 space-y-6">
+  return <main className="mx-auto w-full max-w-6xl min-w-0 space-y-6 [overflow-wrap:anywhere]">
     <Link href={`/admin/sales/orders/${id}`} className="text-sm font-medium text-blue-700 hover:underline">Back to Sales Order</Link>
-    <h1 className="text-2xl font-semibold">Void Sales Order</h1>
+    <h1 className="text-2xl font-semibold">Void Sales Order — {order.number}</h1>
+    <p className="break-all text-sm text-slate-600">Order ID: {order.id}</p>
     <Link href={`/admin/sales/orders/${id}/void/recovery`} className="text-sm font-medium text-blue-700 hover:underline">Inspect an original request after an uncertain response (read only)</Link>
     <p role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">Execution is disabled pending review and isolated validation. Preview results are advisory.</p>
+    <p className="text-sm text-slate-700">Historical exclusions remain enforced. Run the advisory preview to inspect this order&apos;s blockers; an empty initial page is not evidence of eligibility.</p>
+    <Link href="/admin/sales/orders/void-group" className="inline-block text-sm font-medium text-blue-700 hover:underline">Review a coordinated fictional-receipt group (read only)</Link>
     <form method="get" className="grid min-w-0 gap-4 rounded-xl border bg-card p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"><label className="block min-w-0 space-y-2 text-sm font-medium"><span className="block">Reversal date</span><input type="date" name="date" required defaultValue={validDate(date)?date:""} className="block h-10 w-full min-w-0 rounded-lg border bg-background px-3"/></label><button type="submit" className="inline-flex h-10 items-center justify-center rounded-lg bg-slate-900 px-4 text-sm font-medium text-white">Preview eligibility</button></form>
-    {error && <p role="alert">{error}</p>}
+    {error && <p role="alert" className="break-words rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-950">{error}</p>}
     {preview && <>
       <dl className="grid gap-4 rounded-xl border bg-card p-5 sm:grid-cols-2">
         <div><dt>Document</dt><dd>{preview.documentStatus}</dd></div>

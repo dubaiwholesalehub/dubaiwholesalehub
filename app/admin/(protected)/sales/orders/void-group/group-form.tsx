@@ -1,5 +1,5 @@
 'use client';
-import {useActionState,useState} from 'react';
+import {useActionState,useState,useEffect} from 'react';
 import {EXECUTION_ENABLED} from '@/lib/sales-void/contracts';
 import {PAID_FUNDS_EXECUTION_ENABLED} from '@/lib/sales-void/paid-rpc-proposals';
 import {coordinatedCheckpoint} from '@/lib/sales-void/coordinated-integration';
@@ -15,8 +15,10 @@ export function CoordinatedVoidForm({requestId,date}:{requestId:string;date:stri
   const [recovery,recoverAction,recovering]=useActionState(groupRecover,initial);
   const [checkpoint,setCheckpoint]=useState('');
   const [problem,setProblem]=useState('');
+  const [selectionDirty,setSelectionDirty]=useState(false);
+  useEffect(()=>{setCheckpoint('');setProblem('');setSelectionDirty(false);},[preview]);
   const enabled=EXECUTION_ENABLED&&PAID_FUNDS_EXECUTION_ENABLED;
-  const p=preview.preview;
+  const p=selectionDirty?undefined:preview.preview;
 
   return <div className="min-w-0 space-y-6">
     <section className="space-y-2 rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950" aria-label="Execution status">
@@ -27,7 +29,7 @@ export function CoordinatedVoidForm({requestId,date}:{requestId:string;date:stri
     <section className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6" aria-labelledby="group-selection-title">
       <div><h2 id="group-selection-title" className="text-lg font-semibold text-slate-950">Review the two-order group</h2>
         </div>
-      <form action={previewAction} className="space-y-4">
+      <form action={previewAction} className="space-y-4" onChange={()=>{setSelectionDirty(true);setCheckpoint('');setProblem('');}} onSubmit={()=>{setCheckpoint('');setProblem('');}}>
         <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
           <label className="block min-w-0 space-y-2 text-sm font-medium text-slate-800">First order UUID
             <input className={inputStyle} required name="orderId" defaultValue="7a546920-7b9c-4fe8-9067-c7563c71d810"/>
@@ -39,10 +41,24 @@ export function CoordinatedVoidForm({requestId,date}:{requestId:string;date:stri
         <label className="block w-full space-y-2 text-sm font-medium text-slate-800 sm:max-w-xs">Reversal date
           <input className={inputStyle} required type="date" name="voidDate" defaultValue={date}/>
         </label>
-        <button type="submit" className={buttonStyle} disabled={!enabled||loading}>{loading?'Reviewing…':'Review both orders'}</button>
+        <button type="submit" className={buttonStyle} disabled={loading}>{loading?'Reviewing…':'Preview both orders (read only)'}</button>
       </form>
       {preview.message!==initial.message && <p role="status" className="break-words text-sm text-slate-600">{preview.message}</p>}
     </section>
+
+    {selectionDirty&&<p role="status" className="text-sm text-amber-900">Selection changed. Refresh the advisory before reviewing any effects.</p>}
+    {!selectionDirty&&preview.blockedPreview&&<section aria-label="Blocked coordinated advisory" className="min-w-0 space-y-4 rounded-xl border border-amber-300 bg-white p-4 sm:p-6">
+      <h2 className="text-lg font-semibold">Coordinated advisory — execution blocked</h2>
+      <ul className="list-inside list-disc break-words text-sm">{preview.blockedPreview.blockers.map(b=><li key={b}>{b}</li>)}</ul>
+      <div className="grid min-w-0 gap-4 sm:grid-cols-2">{preview.blockedPreview.orders.map(o=><article key={o.salesOrderId} className="min-w-0 space-y-2 rounded-lg border p-4 text-sm">
+        <h3 className="font-semibold">{o.number}</h3><p className="break-all">{o.salesOrderId}</p>
+        <p>Recorded total: {o.preview.currency} {o.preview.grandTotal}. Paid: {o.preview.paidAmount}. Balance: {o.preview.balanceDue}.</p>
+        {o.preview.historicalPreview?.netStock.map(n=><p key={n.originalInventoryItemId}>Advisory net stock: +{n.quantity} units / AED {n.centValue}.</p>)}
+        <a className="inline-block text-blue-700 underline" href={'/admin/sales/orders/'+o.salesOrderId+'/void?date='+preview.blockedPreview!.voidDate}>Individual advisory</a>
+      </article>)}</div>
+      <div className="max-w-full overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm [&_th]:p-3 [&_td]:border-t [&_td]:p-3"><thead><tr><th>Receipt</th><th>Amount</th><th>Effective allocations</th><th>All allocation recipients in group</th></tr></thead><tbody>{preview.blockedPreview.receipts.map(r=><tr key={r.receiptId}><td>{r.number}</td><td>AED {r.amount}</td><td>AED {r.effectiveAllocated}</td><td>{r.allEffectiveAllocationsInGroup?'Yes':'No — blocked'}</td></tr>)}</tbody></table></div>
+      <p className="text-sm">These records are preserved. No receipt cancellation, refund, customer credit, stock restoration or journal reversal has occurred. This blocked advisory has no execution source hash and cannot produce an executable confirmation.</p>
+    </section>}
 
     {p&&<section className="min-w-0 space-y-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6" aria-labelledby="group-confirmation-title">
       <h2 id="group-confirmation-title" className="text-lg font-semibold text-slate-950">Review effects and confirmation</h2>
