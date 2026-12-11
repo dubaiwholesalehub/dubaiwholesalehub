@@ -10,7 +10,7 @@ export default async function RecoveryPage({params}:{params:Promise<{id:string}>
  return <main className="mx-auto max-w-3xl space-y-4 p-6">
    <Link href={`/admin/sales/orders/${id}`}>Back to Sales Order</Link>
    <h1 className="text-2xl font-semibold">Inspect original Void request — {order.number}</h1>
-   <p>Use the exact request saved before submission. Never reconstruct the original payment snapshot from current zero balances. Missing evidence does not prove rollback. Execution and actual refunds remain disabled.</p>
+   <p>Use the exact request saved before submission. Never reconstruct the original payment snapshot from current zero balances. Missing evidence does not prove rollback. This recovery interface is read only: it cannot submit, retry, void or refund, regardless of module execution flags.</p>
    <RecoveryForm orderId={id}/>
  </main>;
 }

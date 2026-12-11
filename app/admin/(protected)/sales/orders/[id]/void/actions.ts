@@ -1,4 +1,5 @@
 "use server";
+import {bothExecutionFlags} from '@/lib/sales-void/execution-controls';
 import {fictionalRequest,invokeFictionalVoid} from '@/lib/sales-void/fictional-integration';
 import { requireVoidAdministrator, getVoidPreview } from "@/lib/sales-void/server";
 import { blockedAction, canonicalVoidRequest, EXECUTION_ENABLED, type ActionState } from "@/lib/sales-void/contracts";
@@ -11,7 +12,7 @@ import {revisionConfirmation,invokeRevisionVoid} from '@/lib/sales-void/revision
 export async function requestSaleVoid(_previous: ActionState, form: FormData): Promise<ActionState> {
   const {supabase}=await requireVoidAdministrator();
   // Authorization is repeated on every submission, including forged requests.
-  if(!EXECUTION_ENABLED && !PAID_FUNDS_EXECUTION_ENABLED) return blockedAction(form);
+  if(!bothExecutionFlags(EXECUTION_ENABLED,PAID_FUNDS_EXECUTION_ENABLED)) return blockedAction(form);
   const invalid=blockedAction(form);if(invalid.status==='invalid') return invalid;
   const request=canonicalVoidRequest(form);
   // Payment state comes from the server. The RPC repeats eligibility under locks.
