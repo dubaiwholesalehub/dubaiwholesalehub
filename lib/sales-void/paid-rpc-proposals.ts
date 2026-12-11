@@ -1,7 +1,7 @@
 // Proposed SQL 015 contracts only. Never merge into deployed Database types
 // or invoke until the reviewed installation and runtime prerequisites pass.
 import type { Json } from '@/lib/database.types';
-export const PAID_FUNDS_EXECUTION_ENABLED = false as const;
+export const PAID_FUNDS_EXECUTION_ENABLED = true as const;
 export type ProposedPaidFundsRpcContracts = {
   execute_paid_sale_void_v1: {
     Args: { p_sales_order_id:string; p_void_date:string; p_reason:string; p_reason_category:string; p_idempotency_key:string;

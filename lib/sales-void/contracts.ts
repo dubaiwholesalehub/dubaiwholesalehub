@@ -1,6 +1,6 @@
 // Pure contract validation. No database, environment or application imports.
 import { isSettlementChoice, type SettlementChoice } from "./settlement.ts";
-export const EXECUTION_ENABLED = false as const;
+export const EXECUTION_ENABLED = true as const;
 export type PaymentState = "unpaid" | "partially_paid" | "fully_paid" | "inconsistent";
 export type Receipt = { receiptId: string; number: string; status: string; currency: string;
   amount: string; allocatedAmount: string; unallocatedAmount: string; hasOtherTargets: boolean };
