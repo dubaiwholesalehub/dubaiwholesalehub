@@ -7,6 +7,7 @@ import { EXECUTION_ENABLED } from "@/lib/sales-void/contracts";
 import { PAID_FUNDS_EXECUTION_ENABLED } from "@/lib/sales-void/paid-rpc-proposals";
 import { executionMessage } from "@/lib/sales-void/execution-controls";
 import { VoidForm } from "./void-form";
+import {AdvisoryPreviewBoundary} from "@/lib/sales-void/advisory-boundary";
 export const dynamic="force-dynamic";
 type Props={params:Promise<{id:string}>;searchParams:Promise<{date?:string}>};
 export default async function SalesOrderVoidPage({params,searchParams}:Props) {
@@ -32,7 +33,7 @@ export default async function SalesOrderVoidPage({params,searchParams}:Props) {
     <p role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">{executionMessage(EXECUTION_ENABLED, PAID_FUNDS_EXECUTION_ENABLED)}</p>
     <p className="text-sm text-slate-700">Historical exclusions remain enforced. Run the advisory preview to inspect this order&apos;s blockers; an empty initial page is not evidence of eligibility.</p>
     <Link href="/admin/sales/orders/void-group" className="inline-block text-sm font-medium text-blue-700 hover:underline">Review a coordinated fictional-receipt group (read only)</Link>
-    <form method="get" className="grid min-w-0 gap-4 rounded-xl border bg-card p-5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"><label className="block min-w-0 space-y-2 text-sm font-medium"><span className="block">Reversal date</span><input type="date" name="date" required defaultValue={validDate(date)?date:""} className="block h-10 w-full min-w-0 rounded-lg border bg-background px-3"/></label><button type="submit" className="inline-flex h-10 items-center justify-center rounded-lg bg-slate-900 px-4 text-sm font-medium text-white">Preview eligibility</button></form>
+    <AdvisoryPreviewBoundary key={JSON.stringify([id,date,requestId])} initialDate={validDate(date)?date:""}>
     {error && <p role="alert" className="break-words rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-950">{error}</p>}
     {preview && <>
       <dl className="grid gap-4 rounded-xl border bg-card p-5 sm:grid-cols-2">
@@ -55,5 +56,6 @@ export default async function SalesOrderVoidPage({params,searchParams}:Props) {
       {/* A new server request/preview must not retain an earlier client confirmation. */}
       <VoidForm key={JSON.stringify([id,preview.voidDate,requestId,preview])} saleId={id} date={preview.voidDate} requestId={requestId} preview={preview}/>
     </>}
+    </AdvisoryPreviewBoundary>
   </main>;
 }

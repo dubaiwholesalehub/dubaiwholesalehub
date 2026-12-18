@@ -26,6 +26,7 @@ const messages:Record<Kind,string>={
 // Only exact reviewed domain codes may leave the database adapter. Never log an
 // arbitrary message, details, hint, response, request, UUID, date or auth value.
 const domainCodes=new Set([
+  'CLEARANCE_POLICY_NOT_UNIQUELY_APPROVED','CLEARANCE_DECISION_NOT_UNIQUELY_APPROVED','CLEARANCE_EXPIRED_DURING_VERIFICATION',
   'VOID_ADMIN_REQUIRED','VOID_DATE_INVALID','VOID_ACCOUNTING_PERIOD_CLOSED',
   'FICTIONAL_SHARED_RECEIPT_ATTRIBUTION_REQUIRED','FICTIONAL_MANAGED_RECEIPT_UNSUPPORTED',
   'HISTORICAL_REVISION_STATE_UNSUPPORTED','HISTORICAL_REVISION_CHAIN_OR_PHYSICAL_CONTRACT_INVALID',
@@ -44,7 +45,7 @@ export class PreviewReadError extends Error {
   readonly diagnostic:Readonly<{version:'void_read_diagnostic_v1';operation:Operation;phase:Phase;
     kind:Kind;sqlstate:string|null;domainCode:string|null}>;
   constructor(operation:Operation, phase:Phase, kind:Kind, sqlstate:string|null=null, domainCode:string|null=null) {
-    super(messages[kind]+(domainCode?' Blocker: '+domainCode+'.':'')+' Execution remains disabled.');this.name='PreviewReadError';
+    super(messages[kind]+(domainCode?' Blocker: '+domainCode+'.':'')+' No execution is authorized by this preview.');this.name='PreviewReadError';
     this.diagnostic=Object.freeze({version:'void_read_diagnostic_v1',operation,phase,kind,sqlstate,domainCode});
   }
 }

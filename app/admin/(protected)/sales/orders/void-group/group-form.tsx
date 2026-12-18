@@ -8,6 +8,8 @@ import {PAID_FUNDS_EXECUTION_ENABLED} from '@/lib/sales-void/paid-rpc-proposals'
 
 import {bothExecutionFlags,executionMessage,coordinatedScope} from '@/lib/sales-void/execution-controls';
 
+import {sameAdvisorySelection} from '@/lib/sales-void/advisory-selection';
+
 import {CheckpointFile} from '@/lib/sales-void/checkpoint-file';
 
 import {coordinatedCheckpoint} from '@/lib/sales-void/coordinated-integration';
@@ -42,13 +44,26 @@ export function CoordinatedVoidForm({requestId,date}:{requestId:string;date:stri
 
   const [selectionDirty,setSelectionDirty]=useState(false);
 
-  useEffect(()=>{setCheckpoint('');setProblem('');setSelectionDirty(false);},[preview]);
+  // Controlled inputs retain edits while a prior action resolves; React's
+  // successful-action form reset must not restore an earlier selection.
+  const [selection,setSelection]=useState({orderIds:['7a546920-7b9c-4fe8-9067-c7563c71d810','fd48b336-79c1-4510-928c-e998d4470b56'],date});
+
+  const selectionForm=useRef<HTMLFormElement>(null);
+  const matchesCurrent=(response:unknown)=>{
+    if(!selectionForm.current)return false;
+    const f=new FormData(selectionForm.current);
+    return sameAdvisorySelection(f.getAll('orderId'),f.get('voidDate'),response);
+  };
+  const invalidateSelection=()=>{setSelectionDirty(true);setCheckpoint('');setCheckpointVerified(false);setProblem('');};
+  useEffect(()=>{setCheckpoint('');setCheckpointVerified(false);setProblem('');const result=preview.preview??preview.blockedPreview;if(result)setSelectionDirty(!matchesCurrent(result));},[preview]);
 
   const enabled=bothExecutionFlags(EXECUTION_ENABLED,PAID_FUNDS_EXECUTION_ENABLED);
 
   const submitting=useRef(false);
 
-  const p=selectionDirty?undefined:preview.preview;
+  const current=!selectionDirty&&!loading&&matchesCurrent(preview.preview??preview.blockedPreview);
+  const p=current?preview.preview:undefined;
+  const blocked=current?preview.blockedPreview:undefined;
 
 
 
@@ -70,19 +85,19 @@ export function CoordinatedVoidForm({requestId,date}:{requestId:string;date:stri
 
         </div>
 
-      <form action={previewAction} className="space-y-4" onChange={()=>{setSelectionDirty(true);setCheckpoint('');setProblem('');}} onSubmit={()=>{setCheckpoint('');setProblem('');}}>
+      <form ref={selectionForm} action={previewAction} className="space-y-4" onInput={invalidateSelection} onChange={invalidateSelection} onSubmit={invalidateSelection}>
 
         <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
 
           <label className="block min-w-0 space-y-2 text-sm font-medium text-slate-800">First order UUID
 
-            <input className={inputStyle} required name="orderId" defaultValue="7a546920-7b9c-4fe8-9067-c7563c71d810"/>
+            <input className={inputStyle} required name="orderId" value={selection.orderIds[0]} onChange={e=>setSelection(s=>({...s,orderIds:[e.target.value,s.orderIds[1]]}))}/>
 
           </label>
 
           <label className="block min-w-0 space-y-2 text-sm font-medium text-slate-800">Second order UUID
 
-            <input className={inputStyle} required name="orderId" defaultValue="fd48b336-79c1-4510-928c-e998d4470b56"/>
+            <input className={inputStyle} required name="orderId" value={selection.orderIds[1]} onChange={e=>setSelection(s=>({...s,orderIds:[s.orderIds[0],e.target.value]}))}/>
 
           </label>
 
@@ -90,7 +105,7 @@ export function CoordinatedVoidForm({requestId,date}:{requestId:string;date:stri
 
         <label className="block w-full space-y-2 text-sm font-medium text-slate-800 sm:max-w-xs">Reversal date
 
-          <input className={inputStyle} required type="date" name="voidDate" defaultValue={date}/>
+          <input className={inputStyle} required type="date" name="voidDate" value={selection.date} onChange={e=>setSelection(s=>({...s,date:e.target.value}))}/>
 
         </label>
 
@@ -98,21 +113,21 @@ export function CoordinatedVoidForm({requestId,date}:{requestId:string;date:stri
 
       </form>
 
-      {preview.message!==initial.message && <p role="status" className="break-words text-sm text-slate-600">{preview.message}</p>}
+      {!loading&&preview.message!==initial.message&&(!(preview.preview??preview.blockedPreview)||current) && <p role="status" className="break-words text-sm text-slate-600">Last preview attempt: {preview.message}</p>}
 
     </section>
 
 
 
-    {selectionDirty&&<p role="status" className="text-sm text-amber-900">Selection changed. Refresh the advisory before reviewing any effects.</p>}
+    {selectionDirty&&<p role="status" className="text-sm text-amber-900">Selection changed or current preview not verified. Refresh the advisory before reviewing any effects.</p>}
 
-    {!selectionDirty&&preview.blockedPreview&&<section aria-label="Blocked coordinated advisory" className="min-w-0 space-y-4 rounded-xl border border-amber-300 bg-white p-4 sm:p-6">
+    {blocked&&<section aria-label="Blocked coordinated advisory" className="min-w-0 space-y-4 rounded-xl border border-amber-300 bg-white p-4 sm:p-6">
 
       <h2 className="text-lg font-semibold">Coordinated advisory — execution blocked</h2>
 
-      <ul className="list-inside list-disc break-words text-sm">{preview.blockedPreview.blockers.map(b=><li key={b}>{b}</li>)}</ul>
+      <ul className="list-inside list-disc break-words text-sm">{blocked.blockers.map(b=><li key={b}>{b}</li>)}</ul>
 
-      <div className="grid min-w-0 gap-4 sm:grid-cols-2">{preview.blockedPreview.orders.map(o=><article key={o.salesOrderId} className="min-w-0 space-y-2 rounded-lg border p-4 text-sm">
+      <div className="grid min-w-0 gap-4 sm:grid-cols-2">{blocked.orders.map(o=><article key={o.salesOrderId} className="min-w-0 space-y-2 rounded-lg border p-4 text-sm">
 
         <h3 className="font-semibold">{o.number}</h3><p className="break-all">{o.salesOrderId}</p>
 
@@ -120,11 +135,11 @@ export function CoordinatedVoidForm({requestId,date}:{requestId:string;date:stri
 
         {o.preview.historicalPreview?.netStock.map(n=><p key={n.originalInventoryItemId}>Advisory net stock: +{n.quantity} units / AED {n.centValue}.</p>)}
 
-        <a className="inline-block text-blue-700 underline" href={'/admin/sales/orders/'+o.salesOrderId+'/void?date='+preview.blockedPreview!.voidDate}>Individual advisory</a>
+        <a className="inline-block text-blue-700 underline" href={'/admin/sales/orders/'+o.salesOrderId+'/void?date='+blocked.voidDate}>Individual advisory</a>
 
       </article>)}</div>
 
-      <div className="max-w-full overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm [&_th]:p-3 [&_td]:border-t [&_td]:p-3"><thead><tr><th>Receipt</th><th>Amount</th><th>Effective allocations</th><th>All allocation recipients in group</th></tr></thead><tbody>{preview.blockedPreview.receipts.map(r=><tr key={r.receiptId}><td>{r.number}</td><td>AED {r.amount}</td><td>AED {r.effectiveAllocated}</td><td>{r.allEffectiveAllocationsInGroup?'Yes':'No — blocked'}</td></tr>)}</tbody></table></div>
+      <div className="max-w-full overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm [&_th]:p-3 [&_td]:border-t [&_td]:p-3"><thead><tr><th>Receipt</th><th>Amount</th><th>Effective allocations</th><th>All allocation recipients in group</th></tr></thead><tbody>{blocked.receipts.map(r=><tr key={r.receiptId}><td>{r.number}</td><td>AED {r.amount}</td><td>AED {r.effectiveAllocated}</td><td>{r.allEffectiveAllocationsInGroup?'Yes':'No — blocked'}</td></tr>)}</tbody></table></div>
 
       <p className="text-sm">These records are preserved. No receipt cancellation, refund, customer credit, stock restoration or journal reversal has occurred. This blocked advisory has no execution source hash and cannot produce an executable confirmation.</p>
 

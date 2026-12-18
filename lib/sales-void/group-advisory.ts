@@ -16,7 +16,7 @@ export function parseGroupAdvisory(v:unknown,requestedIds:string[],date:string):
  const ids=[...requestedIds].sort();
  if(ids.length!==2||new Set(ids).size!==2||!ids.every(validId)||!validDate(date)||!object(v)||v.version!=='coordinated_blocked_preview_v1'||
  JSON.stringify(v.orderIds)!==JSON.stringify(ids)||v.voidDate!==date||v.sourceHash!==null||v.eligible!==false||v.executionEnabled!==false||v.lockedPreflightPassed!==false||v.refundPaid!==false||v.realCashMovement!==false||
- !Array.isArray(v.blockers)||!v.blockers.every(b=>typeof b==='string'&&/^[A-Z][A-Z0-9_]{1,100}$/.test(b))||!v.blockers.includes('VOID_HISTORICAL_ORDER_EXCLUDED')||!v.blockers.includes('VOID_GROUP_LOCKED_PREFLIGHT_NOT_COMPLETED')||!Array.isArray(v.orders)||v.orders.length!==2||!Array.isArray(v.receipts)||v.receipts.length>100)throw new Error('Invalid blocked group advisory');
+ !Array.isArray(v.blockers)||!v.blockers.every(b=>typeof b==='string'&&/^[A-Z][A-Z0-9_]{1,100}$/.test(b))||!["VOID_HISTORICAL_ORDER_EXCLUDED", "RC10_EXECUTION_DISABLED", "CLEARANCE_POLICY_NOT_UNIQUELY_APPROVED", "CLEARANCE_DECISION_NOT_UNIQUELY_APPROVED", "CLEARANCE_EXPIRED_DURING_VERIFICATION"].some(b=>(v.blockers as string[]).includes(b))||!v.blockers.includes('VOID_GROUP_LOCKED_PREFLIGHT_NOT_COMPLETED')||!Array.isArray(v.orders)||v.orders.length!==2||!Array.isArray(v.receipts)||v.receipts.length>100)throw new Error('Invalid blocked group advisory');
  const seen=new Set<string>(),expectedReceipts=new Set<string>();
  for(const o of v.orders){
   if(!object(o)||!validId(o.salesOrderId)||!ids.includes(o.salesOrderId)||seen.has(o.salesOrderId)||!text(o.number))throw new Error('Invalid advisory order identity');
